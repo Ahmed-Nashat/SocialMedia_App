@@ -11,3 +11,7 @@ export type {
   createReplyParamsDTO,
 } from "./createReply.dto.js";
 export type { deleteCommentParamsDTO } from "./deleteComment.dto.js";
+export type {
+  updateCommentBodyDTO,
+  updateCommentParamsDTO,
+} from "./updateComment.dto.js";

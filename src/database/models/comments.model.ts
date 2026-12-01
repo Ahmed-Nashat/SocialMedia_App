@@ -1,7 +1,6 @@
 import mongoose, { Types, type HydratedDocument } from "mongoose";
 import type { IComment } from "../../common/index.js";
 import { userModel } from "./user.model.js";
-import { getCommentSchema } from "../../modules/comment/comment.validation.js";
 
 const commentShema = new mongoose.Schema<IComment>(
   {

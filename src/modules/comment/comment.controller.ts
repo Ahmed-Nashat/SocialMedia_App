@@ -2,8 +2,8 @@ import { Router, type Request } from "express";
 import { commentService } from "./comment.service.js";
 import {
   authMiddleware,
+  commentRepo,
   fileTypes,
-  multerLocal,
   multerMemory,
   processFiles,
   respopnseFormatter,
@@ -15,12 +15,13 @@ import {
   createReplySchema,
   deleteCommentSchema,
   getCommentSchema,
+  updateCommentSchema,
 } from "./index.js";
 
-export const commentRouter = Router();
+export const commentRouter = Router({ mergeParams: true });
 
 commentRouter.get(
-  "/comments/:postId",
+  "/comments",
   authMiddleware,
   validator(getCommentSchema),
   respopnseFormatter(async (req: Request) => {
@@ -37,29 +38,66 @@ commentRouter.get(
   }),
 );
 
-commentRouter.get(
-  "/:postId/:commentId/reply",
+commentRouter.patch(
+  "/update/:commentId",
   authMiddleware,
   multerMemory({ fileType: fileTypes.images! }).array("attachments"),
   processFiles({ fileType: fileTypes.images!, customPath: "comments" }),
-  validator(createReplySchema),
+  validator(updateCommentSchema),
   respopnseFormatter(async (req: Request) => {
-    const comments = await commentService.createReply({
+    const comment = await commentService.updateComment({
       user: req.user as HUser,
       params: req.validate.params,
       data: req.validate.body,
       files: req.validate.files,
     });
     return {
-      msg: "Comments retrieved",
-      data: comments,
+      msg: "Comment updated",
+      data: comment,
       status: 200,
     };
   }),
 );
 
 commentRouter.post(
-  "/:postId",
+  "/:commentId/reply",
+  authMiddleware,
+  multerMemory({ fileType: fileTypes.images! }).array("attachments"),
+  processFiles({ fileType: fileTypes.images!, customPath: "comments" }),
+  validator(createReplySchema),
+  respopnseFormatter(async (req: Request) => {
+    const reply = await commentService.createReply({
+      user: req.user as HUser,
+      params: req.validate.params,
+      data: req.validate.body,
+      files: req.validate.files,
+    });
+    return {
+      msg: "Reply created",
+      data: reply,
+      status: 200,
+    };
+  }),
+);
+
+commentRouter.delete(
+  "/:commentId",
+  authMiddleware,
+  validator(deleteCommentSchema),
+  respopnseFormatter(async (req: Request) => {
+    await commentService.deleteComment({
+      user: req.user as HUser,
+      params: req.validate.params,
+    });
+    return {
+      msg: "Comment deleted",
+      status: 200,
+    };
+  }),
+);
+
+commentRouter.post(
+  "/",
   authMiddleware,
   multerMemory({ fileType: fileTypes.images! }).array("attachments"),
   processFiles({ fileType: fileTypes.images!, customPath: "comments" }),
@@ -75,22 +113,6 @@ commentRouter.post(
       msg: "comment created",
       data: comment,
       status: 201,
-    };
-  }),
-);
-
-commentRouter.delete(
-  "/:postId/:commentId",
-  authMiddleware,
-  validator(deleteCommentSchema),
-  respopnseFormatter(async (req: Request) => {
-    await commentService.deleteComment({
-      user: req.user as HUser,
-      params: req.validate.params,
-    });
-    return {
-      msg: "Comment deleted",
-      status: 200,
     };
   }),
 );

@@ -4,4 +4,5 @@ export {
   getCommentSchema,
   createReplySchema,
   deleteCommentSchema,
+  updateCommentSchema,
 } from "./comment.validation.js";
