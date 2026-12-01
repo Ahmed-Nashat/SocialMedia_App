@@ -1,3 +1,6 @@
+import { createHandler } from "graphql-http/lib/use/express";
+import { resolve } from "path";
+import cors from "cors";
 import express, {
   type NextFunction,
   type Request,
@@ -6,12 +9,11 @@ import express, {
 import * as routers from "./modules/index.js";
 import { errorHandler } from "./common/middleware/index.js";
 import { dbConnection } from "./database/index.js";
-import { resolve } from "path";
-import cors from "cors";
 import { s3Service } from "./common/services/s3.service.js";
 import { pipeline } from "stream";
 import { promisify } from "util";
 import { services } from "./common/index.js";
+import { schema } from "./gql/schema.gql.js";
 
 // convert any function into async function
 const s3Get = promisify(pipeline);
@@ -24,6 +26,18 @@ app.use("/auth", routers.authRouter);
 app.use("/user", routers.userRoter);
 app.use("/post", routers.postRouter);
 app.use("/like", routers.likesRouter);
+
+app.use(
+  "/graphql",
+  createHandler({
+    schema,
+    // its value must be an object
+    // this used to return the req
+    context: (req) => {
+      return { req };
+    },
+  }),
+);
 
 app.get("/", (req: Request, res: Response, next: NextFunction): Response => {
   return res.status(200).json({

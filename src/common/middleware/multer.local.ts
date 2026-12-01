@@ -4,6 +4,7 @@ import multer, { type FileFilterCallback } from "multer";
 import path from "path";
 import fs from "fs";
 import type { Request, RequestHandler } from "express";
+import { string } from "zod";
 
 export const fileTypes: Record<string, string[]> = {
   images: ["image/png", "image/jpeg", "image/jpg", "image/webp"],
@@ -15,9 +16,11 @@ export const fileTypes: Record<string, string[]> = {
 const processSingleFile = async ({
   file,
   fileType,
+  customPath,
 }: {
   file: IFile;
   fileType: string[];
+  customPath?: string | undefined;
 }): Promise<IFile | null> => {
   let result;
 
@@ -36,9 +39,9 @@ const processSingleFile = async ({
   }
 
   // if stored in memory
-  if (file.buffer) {
+  if (file.buffer && customPath) {
     const folderPath = checkPath("./uploads");
-    const fullPath = `${folderPath}/${Date.now()}.${result.ext}`;
+    const fullPath = `${folderPath}/${customPath}/${Date.now()}.${result.ext}`;
     fs.writeFileSync(fullPath, file.buffer);
     file.fullPath = fullPath;
   }
@@ -77,10 +80,12 @@ const processFilesList = async ({
   files,
   fileType,
   req,
+  customPath,
 }: {
   files: IFile[];
   fileType: string[];
   req: Request;
+  customPath?: string;
 }): Promise<IFile[]> => {
   const approvedFiles: IFile[] = [];
 
@@ -89,6 +94,7 @@ const processFilesList = async ({
     const processed = await processSingleFile({
       file,
       fileType,
+      customPath,
     });
     checkValidFiles({
       req,
@@ -155,8 +161,10 @@ export const multerMemory = ({ fileType }: { fileType: string[] }) => {
 
 export const processFiles = ({
   fileType,
+  customPath,
 }: {
   fileType: string[];
+  customPath?: string | undefined;
 }): RequestHandler => {
   return async (req, res, next) => {
     try {
@@ -167,6 +175,7 @@ export const processFiles = ({
           files: [req.file],
           fileType,
           req,
+          customPath ,
         });
         req.file = approved ?? undefined;
         // Array
@@ -175,6 +184,7 @@ export const processFiles = ({
           files: req.files,
           fileType,
           req,
+          customPath,
         }); // keeps only valid files
         // Fields
       } else if (req.files && !Array.isArray(req.files)) {
@@ -186,6 +196,7 @@ export const processFiles = ({
             files,
             fileType,
             req,
+            customPath,
           });
         }
       }

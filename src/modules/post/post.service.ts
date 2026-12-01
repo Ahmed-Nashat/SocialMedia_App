@@ -26,6 +26,12 @@ export class PostService {
   private readonly s3Service: services.S3Service;
   private readonly notificationService: services.NotificationService;
   private exceptions = exceptions;
+  private userSelect = {
+    firstName: 1,
+    lastName: 1,
+    email: 1,
+    image: 1,
+  };
   constructor() {
     this.postRepo = postRepo;
     this.userRepo = userRepo;
@@ -230,7 +236,13 @@ export class PostService {
     return post;
   }
 
-  async deletePost({ user, postId }: { user: HUser; postId: string }): Promise<void> {
+  async deletePost({
+    user,
+    postId,
+  }: {
+    user: HUser;
+    postId: string;
+  }): Promise<void> {
     const post = await this.postRepo.findOneAndUpdate({
       filter: { _id: new Types.ObjectId(postId), createdBy: user._id },
       update: { $set: { deletedAt: new Date() } },
@@ -254,8 +266,39 @@ export class PostService {
       },
       page,
       limit,
+      options: {
+        populate: [
+          {
+            path: "comments",
+            populate: [
+              {
+                path: "createdBy",
+                select: this.userSelect,
+              },
+              {
+                path: "replies",
+                populate: [
+                  {
+                    path: "createdBy",
+                    select: this.userSelect,
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            path: "tags",
+            select: this.userSelect,
+          },
+          {
+            path: "createdBy",
+            select: this.userSelect,
+          },
+        ],
+      },
     });
   }
+
 }
 
 export const postService = new PostService();

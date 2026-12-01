@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from "express";
 import { enums } from "../index.js";
 import { z } from "zod";
 import { exceptions } from "../index.js";
+import { GraphQLSchema } from "graphql";
+import { mapGraphQlError } from "../exceptions/application.exception.js";
 
 type validationSChema = (lang: enums.languageEnum) => z.ZodType;
 
@@ -27,4 +29,20 @@ export const validator = (schema: validationSChema) => {
     req.validate = data;
     return next();
   };
+};
+
+export const GQLValidator = <T>(
+  schema: (lang: enums.languageEnum) => z.ZodType<T>,
+  args: unknown,
+): T => {
+  // schema returns as a function
+  const lang = 0;
+  const { success, error, data } = schema(lang).safeParse(args);
+
+  if (!success)
+    throw mapGraphQlError(
+      new exceptions.BadRequestException("Validation Error", error?.issues),
+    );
+
+  return data;
 };

@@ -11,6 +11,7 @@ export type {
   IPost,
   IFreindsRequest,
   ILikes,
+  IComment,
 } from "./interface/index.js";
 export {
   roleBasedAccessMiddleware,
@@ -22,6 +23,7 @@ export {
   multerLocal,
   multerMemory,
   processFiles,
+  GQLValidator,
 } from "./middleware/index.js";
 export { generalFeilds, tokenService, getPostFilter } from "./utils/index.js";
 export * as enums from "../common/enum/index.js";
@@ -30,11 +32,13 @@ export {
   postRepo,
   likesRepo,
   freindsRequestRepo,
+  commentRepo,
   type BaseRepo,
   type UserRepo,
   type PostRepo,
   type FreindsRequestRepo,
   type LikesRepo,
+  type CommentRepo,
 } from "./repo/index.js";
 export * as services from "./services/index.js";
 export * as security from "./security/index.js";

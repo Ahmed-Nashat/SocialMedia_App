@@ -12,6 +12,7 @@ import {
 import { authHelpers } from "../../modules/auth/auth.helper.js";
 import { Types } from "mongoose";
 import type { HUser } from "../../database/index.js";
+import type { Request } from "express";
 
 // ---------------------- FUNCTIONS TYPES --------------------
 
@@ -37,7 +38,7 @@ type GetRevokeKeyType = {
 };
 // -----------------------------------------------------------
 
-class TokenService {
+export class TokenService {
   constructor() {}
 
   createToken({
@@ -235,6 +236,14 @@ class TokenService {
     `revokeToken::${userId}::${jti}`;
   getPrefixRevoke = (userId: Types.ObjectId): string =>
     `revokeToken::${userId}`;
+
+  GQLAuth = async (req: Request): Promise<HUser | ICachedUser | undefined> => {
+    const token = req.headers.authorization?.split(" ")[1]!;
+    return await tokenService.verifyToken({
+      token,
+      tokenType: enums.tokenTypesEnum.access,
+    });
+  };
 }
 
 export const tokenService = new TokenService();

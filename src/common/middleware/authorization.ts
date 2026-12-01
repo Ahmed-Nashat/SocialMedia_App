@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from "express";
-import { exceptions } from "../exceptions/index.js";
 import type { enums } from "../index.js";
+import type { HUser } from "../../database/index.js";
+import { exceptions } from "../exceptions/index.js";
+import { mapGraphQlError } from "../exceptions/application.exception.js";
 
 export const roleBasedAccessMiddleware = (roles: enums.roleEnum[]) => {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -10,4 +12,17 @@ export const roleBasedAccessMiddleware = (roles: enums.roleEnum[]) => {
 
     next();
   };
+};
+
+export const GQLAuthorization = (
+  roles: enums.roleEnum[],
+  user: HUser,
+): boolean => {
+  if (!roles.includes(user.role))
+    throw mapGraphQlError(
+      new exceptions.UnauthorizedException("Authnticated users only", {
+        cause: 403,
+      }),
+    );
+  return true;
 };
