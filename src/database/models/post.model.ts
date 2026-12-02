@@ -19,10 +19,7 @@ const postSchema = new mongoose.Schema<IPost>(
       type: Types.ObjectId,
       ref: userModel.collection.name,
     },
-    tags: {
-      type: Types.ObjectId,
-      ref: userModel.collection.name,
-    },
+    tags: [{ type: Types.ObjectId, ref: userModel.collection.name }],
     deletedAt: Date,
     restoredAt: Date,
     folderId: String,

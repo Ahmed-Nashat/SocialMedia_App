@@ -26,6 +26,7 @@ app.use("/auth", routers.authRouter);
 app.use("/user", routers.userRoter);
 app.use("/post", routers.postRouter);
 app.use("/like", routers.likesRouter);
+app.use("/notifications", routers.notificationRouter);
 
 app.use(
   "/graphql",
@@ -107,7 +108,7 @@ app.get(
     // s3Get(Body as ReadableStream, res);
     // ---------------------------------------------------------------------------------------
 
-    const url: Promise<string> = s3Service.createGetPresignedUrl({
+    const url = await s3Service.createGetPresignedUrl({
       Key,
       download: download == "true",
       filename: filename as string,

@@ -58,7 +58,7 @@ export default class BaseRepo<TRawDocType> {
   }): Promise<HydratedDocument<TRawDocType> | HydratedDocument<TRawDocType>[]> {
     try {
       return await this.model.create(data as any, options);
-    } catch (e) {
+    } catch (e: any) {
       throw new exceptions.BadRequestException("Something went wrong");
     }
   }
@@ -222,7 +222,7 @@ export default class BaseRepo<TRawDocType> {
     return await this.model.findByIdAndDelete(id, options);
   }
 
-  async deleteOne({
+  async ecreadeleteOne({
     filter = {},
     options = {},
   }: {

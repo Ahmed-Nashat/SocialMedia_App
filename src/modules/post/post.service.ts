@@ -50,24 +50,25 @@ export class PostService {
   }): Promise<IPost> {
     const userId = user._id;
     const { tags, content, availability } = data;
-    const mentions: string[] = [];
+    const mentions: Types.ObjectId[] = [];
     const FCMTokens: string[] = [];
-    if (tags?.length) {
+    if (tags && tags?.length) {
+      const objectTages = tags.map((tag) => new Types.ObjectId(tag));
       const accounts = await this.userRepo.findMany({
         filter: {
-          id: {
-            $in: tags,
+          _id: {
+            $in: objectTages,
           },
         },
       });
-      if (accounts.length !== tags.length)
+      if (accounts.length !== objectTages.length)
         throw new this.exceptions.NotFoundException(
           "Fail to find some or all tagged accuont",
         );
-      for (const tag of tags) {
+      for (const tag of objectTages) {
         mentions.push(tag);
         const fcms = await this.notificationService.getFCMs({
-          userId: tag,
+          userId: tag.toString(),
         });
         if (fcms.length) FCMTokens.push(...fcms);
       }
@@ -298,7 +299,6 @@ export class PostService {
       },
     });
   }
-
 }
 
 export const postService = new PostService();

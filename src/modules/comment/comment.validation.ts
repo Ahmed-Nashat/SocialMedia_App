@@ -14,7 +14,7 @@ export const createCommentSchema = (lang: enums.languageEnum) =>
       files: z.array(generalFeilds.file(lang)).optional(),
     })
     .superRefine((data, ctx) => {
-      if (!data.body.content && data.files?.length! > 0) {
+      if (!data.body.content && !(data.files?.length)) {
         ctx.addIssue({
           code: "custom",
           path: ["body", "content"],
@@ -33,17 +33,9 @@ export const updateCommentSchema = (lang: enums.languageEnum) =>
       body: z.strictObject({
         content: z.string().min(5).max(5000).optional(),
         tags: z.array(generalFeilds.id(lang)).optional(),
+        removeOldAttachments: z.enum(["true", "false"]).optional(),
       }),
       files: z.array(generalFeilds.file(lang)).optional(),
-    })
-    .superRefine((data, ctx) => {
-      if (!data.body.content && data.files?.length! > 0) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["body", "content"],
-          message: "Comment can not be empty",
-        });
-      }
     });
 
 export const createReplySchema = (lang: enums.languageEnum) =>
@@ -60,7 +52,7 @@ export const createReplySchema = (lang: enums.languageEnum) =>
       files: z.array(generalFeilds.file(lang)).optional(),
     })
     .superRefine((data, ctx) => {
-      if (!data.body.content && data.files?.length! > 0) {
+      if (!data.body.content && !(data.files?.length)) {
         ctx.addIssue({
           code: "custom",
           path: ["body", "content"],
@@ -75,8 +67,8 @@ export const getCommentSchema = (lang: enums.languageEnum) =>
       postId: generalFeilds.id(lang),
     }),
     query: z.strictObject({
-      limit: z.coerce.number().default(10),
-      page: z.coerce.number().default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(10),
+      page: z.coerce.number().int().min(1).default(1),
     }),
   });
 

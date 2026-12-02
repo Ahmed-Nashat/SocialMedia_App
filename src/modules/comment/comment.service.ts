@@ -30,19 +30,22 @@ import type {
   updateCommentBodyDTO,
   updateCommentParamsDTO,
 } from "./dto/index.js";
-import { populate } from "dotenv";
-import { file } from "zod";
+import {
+  notificationRepo,
+  type NotificationRepo,
+} from "../../common/repo/notification.repo.js";
 
 class CommentService {
   private readonly notificationService: NotificationService;
+  private readonly notificationRepo: NotificationRepo;
   private readonly commentRepo: CommentRepo;
   private readonly s3Service: S3Service;
   private readonly postRepo: PostRepo;
   private readonly userRepo: UserRepo;
-
   private exceptions = exceptions;
   constructor() {
     this.notificationService = notificationService;
+    this.notificationRepo = notificationRepo;
     this.commentRepo = commentRepo;
     this.s3Service = s3Service;
     this.postRepo = postRepo;
@@ -59,22 +62,22 @@ class CommentService {
     }
   }
 
-  async saveFCMs(tags: string[]) {
+  async saveFCMs(objectTages: Types.ObjectId[]) {
     const mentions: string[] = [];
     const FCMTokens: string[] = [];
-    if (tags?.length) {
+    if (objectTages?.length) {
       const accounts = await this.userRepo.findMany({
         filter: {
-          id: {
-            $in: tags,
+          _id: {
+            $in: objectTages,
           },
         },
       });
-      if (accounts.length !== tags.length)
+      if (accounts.length !== objectTages.length)
         throw new this.exceptions.NotFoundException(
           "Fail to find some or all tagged accuont",
         );
-      for (const tag of tags) {
+      for (const tag of objectTages) {
         mentions.push(tag.toString());
         const fcms = await this.notificationService.getFCMs({
           userId: tag.toString(),
@@ -83,6 +86,31 @@ class CommentService {
       }
     }
     return FCMTokens;
+  }
+
+  async createNotification({
+    senderId,
+    recipientId,
+    postId,
+    commentId,
+    type,
+  }: {
+    senderId: Types.ObjectId;
+    recipientId: Types.ObjectId;
+    postId: Types.ObjectId;
+    commentId: Types.ObjectId;
+    type: enums.notificationType;
+  }) {
+    if (recipientId.equals(senderId)) return;
+    return await this.notificationRepo.create({
+      data: {
+        senderId,
+        recipientId,
+        postId,
+        commentId,
+        type,
+      },
+    });
   }
 
   async createComment({
@@ -97,6 +125,7 @@ class CommentService {
     files: IFile[];
   }): Promise<HComment> {
     const { content, tags } = data;
+    const objectTages = (tags ?? []).map((tag) => new Types.ObjectId(tag));
     const post = await this.postRepo.findOne({
       filter: {
         $and: [
@@ -107,7 +136,7 @@ class CommentService {
     });
     if (!post) throw new this.exceptions.NotFoundException("Post not found");
 
-    const FCMTokens = await this.saveFCMs(tags ?? []);
+    const FCMTokens = await this.saveFCMs(objectTages ?? []);
 
     const folderId = post.folderId;
     let attachments: string[] = [];
@@ -119,12 +148,13 @@ class CommentService {
       });
     }
 
-    const comment = this.commentRepo.create({
+    const comment = await this.commentRepo.create({
       data: {
         ...(content ? { content } : {}),
         ...(files.length > 0 ? { attachments } : {}),
         createdBy: user._id,
         postId,
+        ...(tags && tags.length > 0 ? { tags } : {}),
       },
     });
     if (!comment) {
@@ -133,6 +163,13 @@ class CommentService {
       }
       throw new this.exceptions.ServerException("Comment creation failed");
     }
+    await this.createNotification({
+      senderId: user._id,
+      recipientId: new Types.ObjectId(post.createdBy.toString()),
+      commentId: comment._id,
+      postId: new Types.ObjectId(postId),
+      type: enums.notificationType.comment,
+    });
     await this.sendNotification(FCMTokens, user, "comment");
     return comment;
   }
@@ -149,6 +186,7 @@ class CommentService {
     files: IFile[];
   }): Promise<HComment> {
     const { content, tags } = data;
+    const objectTages = (tags ?? []).map((tag) => new Types.ObjectId(tag));
     const { commentId, postId } = params;
     const post = await this.postRepo.findOne({
       filter: {
@@ -170,11 +208,11 @@ class CommentService {
         "Comment not found or it does't belong to this post",
       );
 
-    const FCMTokens = await this.saveFCMs(tags ?? []);
+    const FCMTokens = await this.saveFCMs(objectTages ?? []);
 
     // create folder for the reply's attachments
     const folderId = post.folderId;
-    const replyFolderName = `post/${folderId}/comments${commentId}/reply`;
+    const replyFolderName = `post/${folderId}/comments/${commentId}/reply`;
     let attachments: string[] = [];
     if (files.length) {
       attachments = await this.s3Service.uploadAssets({
@@ -184,7 +222,7 @@ class CommentService {
       });
     }
 
-    const reply = this.commentRepo.create({
+    const reply = await this.commentRepo.create({
       data: {
         // add content if exists
         ...(content ? { content } : {}),
@@ -193,6 +231,7 @@ class CommentService {
         createdBy: user._id,
         commentId,
         postId,
+        ...(tags && tags.length > 0 ? { tags } : {}),
       },
     });
     if (!reply) {
@@ -201,6 +240,13 @@ class CommentService {
       }
       throw new this.exceptions.ServerException("Reply creation failed");
     }
+    await this.createNotification({
+      senderId: user._id,
+      recipientId: new Types.ObjectId(comment.createdBy.toString()),
+      commentId: reply._id,
+      postId: new Types.ObjectId(postId),
+      type: enums.notificationType.reply,
+    });
     await this.sendNotification(FCMTokens, user, "reply");
     return reply;
   }
@@ -225,42 +271,46 @@ class CommentService {
     });
     if (!post) throw new this.exceptions.NotFoundException("Post not found");
 
-    return await this.commentRepo.paggination({
-      filter: {
-        postId,
-      },
-      limit,
-      page,
-      options: {
-        populate: [
-          {
+    const [comments, replies] = await Promise.all([
+      this.commentRepo.paggination({
+        filter: { postId, commentId: null },
+        limit,
+        page,
+        options: {
+          sort: { createdAt: -1, _id: -1 },
+          populate: {
             path: "createdBy",
-            select: {
-              firstName: 1,
-              lastName: 1,
-              email: 1,
-              image: 1,
-            },
+            select: "firstName lastName userName image",
           },
-          {
-            path: "replies",
-            select: {
-              firstName: 1,
-              lastName: 1,
-              email: 1,
-            },
-            populate: {
-              path: "replies",
-              select: {
-                firstName: 1,
-                lastName: 1,
-                email: 1,
-              },
-            },
-          },
-        ],
-      },
-    });
+        },
+      }),
+      this.commentRepo.findRepliesForPost({ postId: new Types.ObjectId(postId) }),
+    ]);
+
+    const children = new Map<
+      string,
+      Array<{ _id: Types.ObjectId; replies: unknown[] }>
+    >();
+    for (const reply of replies) {
+      if (!reply.commentId) continue;
+      const parentId = reply.commentId.toString();
+      const siblings = children.get(parentId) ?? [];
+      siblings.push({ ...reply.toObject(), replies: [] });
+      children.set(parentId, siblings);
+    }
+    for (const siblings of children.values()) {
+      for (const reply of siblings) {
+        reply.replies = children.get(reply._id.toString()) ?? [];
+      }
+    }
+
+    return {
+      ...comments,
+      data: comments.data.map((comment) => ({
+        ...comment.toObject(),
+        replies: children.get(comment._id.toString()) ?? [],
+      })),
+    };
   }
 
   async deleteComment({
@@ -283,7 +333,7 @@ class CommentService {
     const comment = await this.commentRepo.findById({
       id: new Types.ObjectId(commentId),
     });
-    if (!comment)
+    if (!comment || comment.postId?.toString() !== postId.toString())
       throw new this.exceptions.NotFoundException("Comment not found");
     if (
       ![comment.createdBy.toString(), post.createdBy.toString()].includes(
@@ -292,39 +342,32 @@ class CommentService {
     ) {
       throw new this.exceptions.UnauthorizedException("Unauthorized access");
     }
-    await this.commentRepo.deleteOne({
+    const replies = await this.commentRepo.findDescendants({ id: comment._id });
+    const replyIds = replies.map((reply) => reply._id);
+    const deletedComment = await this.commentRepo.findOneAndDelete({
       filter: {
         _id: comment._id,
         force: true,
       },
     });
-    if (comment.attachments?.length! > 0) {
-      // delete comments attachments
-      await this.s3Service.deleteAssets({ keys: comment?.attachments! });
+    if (!deletedComment)
+      throw new this.exceptions.NotFoundException("Comment not found");
+    if (replyIds.length) {
+      await this.commentRepo.deleteMany({
+        filter: { _id: { $in: replyIds }, force: true },
+      });
     }
-
-    const replies = await this.commentRepo.findMany({
-      filter: {
-        commentId: comment._id,
-      },
+    await this.notificationRepo.deleteMany({
+      filter: { commentId: { $in: [comment._id, ...replyIds] } },
     });
-    await this.commentRepo.deleteMany({
-      filter: {
-        commentId: comment._id,
-        force: true,
-      },
-    });
-    if (replies.length > 0) {
-      const repliesAttchments: string[] = [];
-      for (const reply of replies) {
-        if (reply.attachments?.length! > 0) {
-          repliesAttchments.push(...reply?.attachments!);
-        }
-      }
-      if (repliesAttchments.length! > 0) {
-        // delete replies attachments
-        await this.s3Service.deleteAssets({ keys: repliesAttchments! });
-      }
+    const attachmentKeys = [
+      ...(comment.attachments ?? []),
+      ...replies.flatMap((reply) => reply.attachments ?? []),
+    ];
+    for (let index = 0; index < attachmentKeys.length; index += 1000) {
+      await this.s3Service.deleteAssets({
+        keys: attachmentKeys.slice(index, index + 1000),
+      });
     }
   }
 
@@ -339,7 +382,8 @@ class CommentService {
     data: updateCommentBodyDTO;
     files?: IFile[];
   }): Promise<IComment> {
-    const { content, tags } = data;
+    const { content, tags, removeOldAttachments } = data;
+    const objectTages = (tags ?? []).map((tag) => new Types.ObjectId(tag));
     const { commentId, postId } = params;
     const comment = await this.commentRepo.findOne({
       filter: {
@@ -361,7 +405,7 @@ class CommentService {
     if (!post) throw new this.exceptions.NotFoundException("Post not found ");
 
     // check is taged user exists if exists save thier fcms
-    const FCMTokens = await this.saveFCMs(tags ?? []);
+    const FCMTokens = await this.saveFCMs(objectTages ?? []);
 
     const folderId = post?.folderId;
     let attachments: string[] = [];
@@ -374,6 +418,14 @@ class CommentService {
     }
 
     const oldAttachments = comment.attachments ?? [];
+    const finalAttachments =
+      removeOldAttachments == "true"
+        ? attachments
+        : // keep the old and add new
+          [...oldAttachments, ...attachments];
+    if (!(content ?? comment.content) && !finalAttachments.length) {
+      throw new this.exceptions.BadRequestException("Comment can not be empty");
+    }
     const updatedComment = await this.commentRepo.findOneAndUpdate({
       filter: {
         _id: commentId,
@@ -382,12 +434,8 @@ class CommentService {
       update: {
         $set: {
           ...(content !== undefined && { content }),
-          ...(attachments.length > 0 && {
-            attachments: [...(comment.attachments ?? []), ...attachments],
-          }),
-        },
-        $pull: {
-          attachments: { $in: oldAttachments ?? [] },
+          ...(tags !== undefined && { tags: objectTages }),
+          attachments: finalAttachments,
         },
       },
     });
@@ -397,12 +445,13 @@ class CommentService {
       }
       throw new this.exceptions.ServerException("Comment creation failed");
     }
-    if (oldAttachments && oldAttachments?.length > 0) {
-      await this.s3Service.deleteAssets({
-        keys: oldAttachments,
-      });
+    if (removeOldAttachments == "true") {
+      if (oldAttachments && oldAttachments?.length > 0) {
+        await this.s3Service.deleteAssets({
+          keys: oldAttachments,
+        });
+      }
     }
-    [];
     // send notification to the taged users
     await this.sendNotification(FCMTokens, user, "comment");
     return updatedComment;

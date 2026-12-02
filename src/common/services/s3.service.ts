@@ -20,6 +20,7 @@ import {
 } from "../../config/config.service.js";
 import { enums, type IFile } from "../index.js";
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 
 export class S3Service {
   private readonly client: S3Client;
@@ -51,8 +52,6 @@ export class S3Service {
           storage == enums.storageEnum.disk
             ? readFileSync(file.fullPath || file.path)
             : file.buffer,
-        // default value
-        ACL: "private",
       }),
     );
   }
@@ -72,7 +71,6 @@ export class S3Service {
       params: {
         Bucket: aws_bucket_name,
         Key: `${folder}/${file.filename}`,
-        ACL: "private",
         Body:
           storage == enums.storageEnum.disk
             ? readFileSync(file.fullPath || file.path)
@@ -111,7 +109,7 @@ export class S3Service {
     storage?: enums.storageEnum;
   }) {
     // key save the image path
-    const Key = `${folder}/${file.originalname}`;
+    const Key = `${folder}/${randomUUID()}-${file.originalname}`;
     await this.client.send(
       new PutObjectCommand({
         Bucket: aws_bucket_name,
@@ -120,8 +118,6 @@ export class S3Service {
           storage == enums.storageEnum.disk
             ? readFileSync(file.fullPath || file.path)
             : file.buffer,
-        // default value
-        ACL: "private",
       }),
     );
     return Key;
@@ -201,8 +197,6 @@ export class S3Service {
     const command = new PutObjectCommand({
       Bucket: aws_bucket_name,
       Key,
-      // default value
-      ACL: "private",
     });
     return await getSignedUrl(this.client, command, {
       expiresIn: 300,

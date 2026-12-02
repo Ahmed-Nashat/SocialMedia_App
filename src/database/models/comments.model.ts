@@ -9,9 +9,15 @@ const commentShema = new mongoose.Schema<IComment>(
       minlength: 5,
       maxLength: 5000,
       required: function (): boolean {
-        return this?.attachments?.length! > 0;
+        return !this?.attachments?.length;
       },
     },
+    tags: [
+      {
+        type: Types.ObjectId,
+        ref: userModel.collection.name,
+      },
+    ],
     attachments: [String],
     postId: {
       type: Types.ObjectId,

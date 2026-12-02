@@ -16,7 +16,7 @@ import {
   deleteCommentSchema,
   getCommentSchema,
   updateCommentSchema,
-} from "./index.js";
+} from "./comment.validation.js";
 
 export const commentRouter = Router({ mergeParams: true });
 
