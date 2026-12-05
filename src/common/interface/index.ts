@@ -9,4 +9,5 @@ export type { IPost } from "./post.interface.js";
 export type { IFreindsRequest } from "./freindsRequest.interface.js";
 export type { ILikes } from "./likes.interface.js";
 export type { IComment } from "./comment.interface.js";
-export type { } from "./notifications.interface.js";
+export type { INotification } from "./notifications.interface.js";
+export type { ISocket } from "./socket.interface.js";

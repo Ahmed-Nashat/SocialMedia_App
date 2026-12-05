@@ -46,3 +46,17 @@ export const GQLValidator = <T>(
 
   return data;
 };
+
+export const socketValidator = <T>(
+  schema: (lang: enums.languageEnum) => z.ZodType<T>,
+  args: unknown,
+): T => {
+  // schema returns as a function
+  const lang = 0;
+  const { success, error, data } = schema(lang).safeParse(args);
+
+  if (!success)
+    throw new exceptions.BadRequestException("Validation Error", error?.issues);
+
+  return data;
+};

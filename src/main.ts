@@ -8,12 +8,12 @@ import express, {
 } from "express";
 import * as routers from "./modules/index.js";
 import { errorHandler } from "./common/middleware/index.js";
-import { dbConnection } from "./database/index.js";
+import { dbConnection, type HUser } from "./database/index.js";
 import { s3Service } from "./common/services/s3.service.js";
 import { pipeline } from "stream";
 import { promisify } from "util";
-import { services } from "./common/index.js";
 import { schema } from "./gql/schema.gql.js";
+import { realTimeGateWay } from "./modules/realtime/realtime.getway.js";
 
 // convert any function into async function
 const s3Get = promisify(pipeline);
@@ -40,47 +40,15 @@ app.use(
   }),
 );
 
-app.get("/", (req: Request, res: Response, next: NextFunction): Response => {
-  return res.status(200).json({
-    msg: "Server is health",
-  });
+app.get("/", (req: Request, res: Response, next: NextFunction) => {
+  // uniDirection connection between the backend and the frontend
+  // res.setHeader("Content-Type", "text/event-stream");
+  // res.setHeader("Cache-Control", "no-cache");
+  // res.setHeader("Connection", "keep-alive");
+  // setInterval(() => {
+  //   res.write(`data: ${JSON.stringify({ name: "Ahmed" })}\n`);
+  // }, 1000);
 });
-
-app.post(
-  "/",
-  async (
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<Response> => {
-    await services.notificationService.sendNotification({
-      token: req.body.token,
-      title: req.body.title,
-      body: req.body.data,
-    });
-    return res.status(200).json({
-      msg: "Notification sent",
-    });
-  },
-);
-
-app.post(
-  "/notifications",
-  async (
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<Response> => {
-    await services.notificationService.sendNotifications({
-      tokens: req.body.tokens,
-      title: req.body.title,
-      body: req.body.data,
-    });
-    return res.status(200).json({
-      msg: "Notification sent",
-    });
-  },
-);
 
 app.get(
   // accept any number of parameters
@@ -121,6 +89,21 @@ app.get(
 );
 
 app.use(errorHandler);
-app.listen(3000, () => {
+const server = app.listen(3000, () => {
   console.log(`Server running on port 3000`);
 });
+
+realTimeGateWay.initIO(server);
+
+// io.emit => send to all active users (all connected user on the same server)
+// socket.emit => send to targeted user (conatins the connection id)
+
+// socket.broadcast.emit => send to all users expect the sender
+
+// socket.on("disconnect") => close the disconnected user connection
+
+// socket.to(socket.id).emit => send to targeted user and ignore the sender
+// io.to(socket.id).emit => send to targeted user and the sender (send to all socketIds availiable in the server)
+
+// socket.except(socket.id).emit => ignore the targeted user and the sender and send to the rest
+// io.to(socket.id).emit => ignore the targeted user and send to the rest

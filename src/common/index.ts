@@ -12,6 +12,8 @@ export type {
   IFreindsRequest,
   ILikes,
   IComment,
+  INotification,
+  ISocket,
 } from "./interface/index.js";
 export {
   roleBasedAccessMiddleware,
