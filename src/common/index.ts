@@ -36,12 +36,18 @@ export {
   likesRepo,
   freindsRequestRepo,
   commentRepo,
+  chatRepo,
+  notificationRepo,
+  chatMessageRepo,
   type BaseRepo,
   type UserRepo,
   type PostRepo,
   type FreindsRequestRepo,
   type LikesRepo,
   type CommentRepo,
+  type ChatRepo,
+  type NotificationRepo,
+  type ChatMessageRepo,
 } from "./repo/index.js";
 export * as enums from "../common/enum/index.js";
 export * as services from "./services/index.js";

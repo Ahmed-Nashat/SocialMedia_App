@@ -28,6 +28,7 @@ app.use("/user", routers.userRouter);
 app.use("/post", routers.postRouter);
 app.use("/like", routers.likesRouter);
 app.use("/notifications", routers.notificationRouter);
+app.use("/chat", routers.chatRouter);
 
 app.use(
   "/graphql",
@@ -49,7 +50,6 @@ app.get("/", async (req: Request, res: Response) => {
   // setInterval(() => {
   //   res.write(`data: ${JSON.stringify({ name: "Ahmed" })}\n`);
   // }, 1000);
-  
   // ----------------------- INJECT FRIENDS TO EACH USER -----------------------
   // const users = await userModel.find({}, { _id: 1 });
   // for (const user of users) {

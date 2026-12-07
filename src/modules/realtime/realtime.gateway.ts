@@ -6,11 +6,11 @@ import {
 } from "../../common/utils/token.service.js";
 import type { HUser } from "../../database/index.js";
 import type { Server as ServerHttp } from "http";
-import type { NextFunction } from "express";
 import {
   chatGateway,
   type ChatGateway,
 } from "../chat/realTime/chat.gateway.js";
+import { NotFoundException } from "../../common/exceptions/application.exception.js";
 
 export class RealTimeGateWay {
   private readonly tokenService: TokenService;
@@ -22,26 +22,25 @@ export class RealTimeGateWay {
     this.chatGateway = chatGateway;
   }
 
-  private async auth() {
-    async (socket: ISocket, next: NextFunction) => {
-      try {
-        // get token
-        const token = socket.handshake.auth.token;
-        const user = await this.tokenService.verifyToken({
-          token,
-          tokenType: enums.tokenTypesEnum.access,
-        });
-        const userId = user?._id.toString() as string;
-        await this.cacheService.addSocketId({
-          userId: userId,
-          socketId: socket.id,
-        });
-        socket.user = user as HUser;
-      } catch (e: any) {
-        next(e);
-      }
-    };
-  }
+  private auth = async (socket: ISocket, next: (error?: Error) => void) => {
+    try {
+      const token = socket.handshake.auth.token;
+      const user = await this.tokenService.verifyToken({
+        token,
+        tokenType: enums.tokenTypesEnum.access,
+      });
+      if (!user) return next(new NotFoundException("User not found"));
+
+      await this.cacheService.addSocketId({
+        userId: user._id.toString(),
+        socketId: socket.id,
+      });
+      socket.user = user as HUser;
+      next();
+    } catch (error) {
+      next(error instanceof Error ? error : new Error("Authentication failed"));
+    }
+  };
 
   initIO(server: ServerHttp) {
     const io = new Server(server, {
@@ -50,8 +49,8 @@ export class RealTimeGateWay {
         methods: ["GET", "POST"],
       },
     });
+    io.use(this.auth);
     io.on("connection", async (socket: ISocket) => {
-      io.use(this.auth);
       this.chatGateway.registerEvent(socket, io);
     });
   }

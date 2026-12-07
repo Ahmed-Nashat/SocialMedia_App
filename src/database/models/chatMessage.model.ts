@@ -38,7 +38,6 @@ const chatMessageSchema = new mongoose.Schema<IChatMessage>(
     deletedBy: {
       type: Types.ObjectId,
       ref: userModel.collection.name,
-      required: true,
     },
     seenBy: {
       type: [
@@ -62,7 +61,7 @@ const chatMessageSchema = new mongoose.Schema<IChatMessage>(
 );
 
 export type HIChatMessage = HydratedDocument<IChatMessage>;
-export const commentModel = mongoose.model<IChatMessage>(
+export const chatMessageModel = mongoose.model<IChatMessage>(
   "chatMessage",
   chatMessageSchema,
   "chatMessage",

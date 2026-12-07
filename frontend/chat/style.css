@@ -3,3 +3,5 @@
 .profile-error{margin:0 24px;color:#b94e48;font-size:11px;line-height:1.4}
 
 .avatar{overflow:hidden}.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+
+.load-more{align-self:center;border:1px solid #dce3d7;background:#fff;color:#476050;border-radius:7px;padding:8px 12px;font-size:12px;cursor:pointer}
