@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,5 +13,5 @@
   <main id="app-view" class="app-shell hidden">
     <aside class="sidebar"><div class="sidebar-top"><a class="brand" href="#"><span class="brand-icon">✳</span> gather<span class="brand-dot">.</span></a><span class="sidebar-tag">YOUR SPACE</span></div><div class="side-heading"><div><span class="eyebrow">YOUR PEOPLE</span><h2>Messages<span>.</span></h2></div><span class="count" id="friend-count">0</span></div><div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Search your people" aria-label="Search friends"></div><div class="list-label">CONVERSATIONS <span>✦</span></div><div id="friends" class="friends"></div><div class="sidebar-footer"><div class="avatar me">Y</div><div class="profile-copy"><strong id="profile-name">You</strong><small id="profile-status">Your account</small></div><button id="logout" class="icon-button" title="Sign out" aria-label="Sign out">↪</button></div></aside>
     <section class="chat-panel"><div id="empty-chat" class="empty-chat"><div class="empty-icon">✳</div><span class="eyebrow">A LITTLE HELLO GOES A LONG WAY</span><h2>Your conversations<br>live here<span>.</span></h2><p>Choose someone from your list and start catching up.</p></div><div id="conversation" class="conversation hidden"><header class="chat-header"><button id="back" class="back-button" aria-label="Back to conversations">←</button><div id="chat-avatar" class="avatar"></div><div class="chat-name"><strong id="chat-title"></strong><small id="chat-subtitle"></small></div><div class="header-decoration">A SPACE TO CONNECT <span>✳</span></div></header><div id="messages" class="messages"></div><div class="composer-area"><div id="chat-notice" class="chat-notice"></div><form id="message-form" class="composer"><input id="message-input" placeholder="Write a little something..." autocomplete="off" aria-label="Message"><button type="submit" aria-label="Send message">↗</button></form><div class="composer-foot">A LITTLE KINDNESS GOES A LONG WAY <span>✦</span></div></div></div></section>
-  </main><script type="module" src="app.js"></script>
+  </main><script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script><script type="module" src="app.js"></script>
 </body></html>

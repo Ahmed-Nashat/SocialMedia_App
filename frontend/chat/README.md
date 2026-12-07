@@ -1,4 +1,4 @@
-﻿# Gather chat frontend
+# Gather chat frontend
 
 This standalone frontend does not change the Express backend or the existing Firebase tester.
 
@@ -10,19 +10,19 @@ npx http-server frontend/chat -p 5501
 
 Alternatively, use `python -m http.server 5501 --directory frontend/chat`. Open http://localhost:5501. Sign in using the existing backend's `POST /auth/login` (the default URL is `http://localhost:3000`), or choose **Explore the demo** to try the interface without a backend. Demo messages are saved in the current browser only. Sign out clears the in-memory login session. Two-factor login is not implemented in this frontend.
 
-The current backend has no friends-list endpoint, chat history endpoint, or private messaging events. A real login therefore shows an empty friends list until those features are implemented. No sample friends are presented as real account data. The UI does not currently connect to Socket.IO or emit proposed events.
+The current backend has no friends-list endpoint, chat history endpoint, or private messaging events. A real login therefore shows an empty friends list until those features are implemented. No sample friends are presented as real account data. The Socket.IO browser client loads from the Socket.IO CDN, so an internet connection is required.
+
+## Frontend functions
+
+The following functions are available on `window` for connecting future API responses:
+
+- `showUserData(users)` and `showGroupData(groups)` populate the respective lists. Each item needs `id` (or `_id`) and `name`; users may instead provide `firstName` and `lastName`. Optional fields are `initials`, `color`, and `messages` (array of `{ text, mine, time }`).
+- `showData({ users, groups })` populates both lists.
+- `displayChatUser(userId)` and `showGroupChat(groupId)` open the corresponding chat.
+- `sendmessage(event)` handles the message form; it sends a socket event for real accounts. Demo messages remain local.
 
 ## Socket events
 
-The current server registers `helloo` (client to server, `{ message: string }`, minimum three characters) and broadcasts `hellobe` (server to clients, `{ message: { message: string } }`). These are a broadcast test, not private chat. The socket gateway's authentication middleware is not correctly registered, so token authentication should not be assumed to work yet.
+After login the frontend connects to the configured backend URL with `auth: { token: accessToken }`. It emits `sendmessage` with `{ chatId, chatType: "user" | "group", text }`. It listens for `successmessage` (the sender's saved message) and `newmessage` (an incoming message). Both listeners expect `{ chatId, chatType: "user" | "group", text, id?, createdAt? }`. `chatId` must match the id passed to the data functions; `id` can prevent duplicate displays. For a direct chat, each client's event must identify the other user's id as `chatId`. For groups, it is the group id. The frontend waits for `successmessage` to show a sent message, rather than assuming it was delivered. These event names and payloads are frontend expectations, not an existing backend contract.
 
-A suggested contract for implementing private chat later:
-
-- Connection authentication: `io(serverUrl, { auth: { token: accessToken } })`; validate the token before accepting the connection.
-- `conversation:join` client → server: `{ conversationId }`, with an acknowledgement `{ ok: true }` or `{ ok: false, error }`. Check membership before joining.
-- `message:send` client → server: `{ conversationId, text, clientMessageId }`, acknowledged with the persisted message or an error. Check membership, validate input, and deduplicate by client message ID.
-- `message:new` server → conversation members: `{ id, conversationId, senderId, text, createdAt, clientMessageId }`.
-- `typing:start` and `typing:stop` client → server: `{ conversationId }`; relay to other members with `userId` after checking membership.
-- `conversation:leave` client → server: `{ conversationId }`.
-
-The server also needs authenticated APIs to list friends and fetch conversation history. These names and payloads are proposals, not events implemented by the current backend or frontend.
+The existing backend currently implements only `helloo` (client to server, `{ message: string }`) and `hellobe` (broadcast, `{ message: { message: string } }`). Its socket authentication middleware is not correctly registered, so token authentication should not be assumed to work yet. Backend implementation must authenticate, authorize chat membership and validate messages before private messaging can work. No backend files were changed.
