@@ -14,7 +14,8 @@ export type {
   IComment,
   INotification,
   ISocket,
-  IChat
+  IChat,
+  IChatMessage,
 } from "./interface/index.js";
 export {
   roleBasedAccessMiddleware,

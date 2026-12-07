@@ -12,4 +12,4 @@ export { followStatusEnum } from "./follow.status.enum.js";
 export { accountPrivacyEnum } from "./account.privacy.enum.js";
 export { availabliityEnum } from "./availability.enum.js";
 export { notificationType } from "./notificationType.enum.js";
-export { chatTypeEnum } from "./chatType.enum.js";
+export { chatTypeEnum } from "./chat.enum.js";
