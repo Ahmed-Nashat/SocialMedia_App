@@ -29,4 +29,4 @@ After login the frontend connects to the configured backend URL with `auth: { to
 
 The existing backend currently implements only `helloo` (client to server, `{ message: string }`) and `hellobe` (broadcast, `{ message: { message: string } }`). Its socket authentication middleware is not correctly registered, so token authentication should not be assumed to work yet. Backend implementation must authenticate, authorize chat membership and validate messages before private messaging can work. No backend files were changed.
 
-When a friend is selected, the frontend calls `GET /chat/?friendId=<id>&page=1&limit=20` with the access token, renders `data.messages.data`, and offers additional pages when available.
+When a friend is selected, the frontend calls `GET /chat/?friendId=<id>&page=1&limit=20` with the access token, renders `data.data`, and offers additional pages when available.

@@ -49,8 +49,16 @@ export class ChatEvents {
         const mySockets = await this.cacheService.getSockets({
           userId: socket.user!._id.toString(),
         });
-        socket.to(sockets).emit("newmessage", data);
-        io.to(mySockets).emit("successmessage", data);
+        const payload = {
+          id: message._id.toString(),
+          chatId: message.chatId.toString(),
+          senderId: socket.user?._id.toString(),
+          receiverId: sendTo,
+          text: message.content,
+          createdAt: message.createdAt,
+        };
+        socket.to(sockets).emit("newmessage", payload);
+        io.to(mySockets).emit("successmessage", payload);
       } catch (e) {
         socket.emit("custom-error", e);
       }

@@ -216,16 +216,18 @@ function connectSocket() {
   socket.on("newmessage", (data) => receiveMessage(data, false));
 }
 function receiveMessage(data, mine) {
-  // Expected payload: { chatId, chatType: "user" | "group", text, id?, createdAt? }.
-  const type = data?.chatType === "group" ? "group" : "user";
-  const chat = (type === "group" ? groups : friends).find(
-    (item) => item.id === String(data?.chatId),
-  );
-  if (!chat || typeof data?.text !== "string") return;
-  if (data.id && chat.messages.some((message) => message.id === data.id))
+  const friendId = mine ? data.receiverId : data.senderId;
+  const friend = friends.find((item) => item.id === String(friendId));
+
+  if (!friend || typeof data.text !== "string") return;
+  if (data.id && friend.messages.some((message) => message.id === data.id)) {
     return;
-  const date = data.createdAt ? new Date(data.createdAt) : new Date();
-  chat.messages.push({
+  }
+
+  const date = new Date(data.createdAt);
+
+  friend.chatId = data.chatId;
+  friend.messages.push({
     id: data.id,
     text: data.text,
     mine,
@@ -236,8 +238,12 @@ function receiveMessage(data, mine) {
           minute: "2-digit",
         }).format(date),
   });
+
   renderFriends();
-  if (selectedId === chat.id && selectedType === type) renderMessages();
+
+  if (selectedType === "user" && selectedId === friend.id) {
+    renderMessages();
+  }
 }
 function sendMessage(sendTo, type) {
   const input = $("#message-input");
@@ -477,7 +483,7 @@ async function loadChat(friend, page) {
     );
     friend.chatId = payload.chat?._id ?? payload.chat?.id ?? null;
     friend.page = page;
-    friend.hasNextPage = Boolean(payload.messages.meta?.hasNextPage);
+    friend.hasNextPage = Boolean(payload.meta?.hasNextPage);
     notice.textContent = "";
     renderMessages();
     renderFriends();
