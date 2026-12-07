@@ -1,4 +1,4 @@
-import mongoose, { Schema, type HydratedDocument } from "mongoose";
+import mongoose, { Schema, Types, type HydratedDocument } from "mongoose";
 import { enums, type IUser } from "../../common/index.js";
 
 const userSchema = new mongoose.Schema<IUser>(
@@ -78,6 +78,10 @@ const userSchema = new mongoose.Schema<IUser>(
         },
       },
     ],
+    friends: {
+      type: [Types.ObjectId],
+      ref: "user",
+    },
     blockedUsers: [
       {
         type: Schema.Types.ObjectId,

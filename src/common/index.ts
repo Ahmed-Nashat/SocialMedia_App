@@ -14,6 +14,7 @@ export type {
   IComment,
   INotification,
   ISocket,
+  IChat
 } from "./interface/index.js";
 export {
   roleBasedAccessMiddleware,
@@ -28,7 +29,6 @@ export {
   GQLValidator,
 } from "./middleware/index.js";
 export { generalFeilds, tokenService, getPostFilter } from "./utils/index.js";
-export * as enums from "../common/enum/index.js";
 export {
   userRepo,
   postRepo,
@@ -42,6 +42,7 @@ export {
   type LikesRepo,
   type CommentRepo,
 } from "./repo/index.js";
+export * as enums from "../common/enum/index.js";
 export * as services from "./services/index.js";
 export * as security from "./security/index.js";
 export { eventEmitter } from "./events/email.events.js";

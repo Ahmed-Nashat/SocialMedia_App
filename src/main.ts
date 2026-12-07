@@ -8,12 +8,13 @@ import express, {
 } from "express";
 import * as routers from "./modules/index.js";
 import { errorHandler } from "./common/middleware/index.js";
-import { dbConnection, type HUser } from "./database/index.js";
+import { dbConnection, userModel, type HUser } from "./database/index.js";
 import { s3Service } from "./common/services/s3.service.js";
 import { pipeline } from "stream";
 import { promisify } from "util";
 import { schema } from "./gql/schema.gql.js";
 import { realTimeGateWay } from "./modules/realtime/realtime.gateway.js";
+import type { Types } from "mongoose";
 
 // convert any function into async function
 const s3Get = promisify(pipeline);
@@ -40,7 +41,7 @@ app.use(
   }),
 );
 
-app.get("/", (req: Request) => {
+app.get("/", async (req: Request, res: Response) => {
   // uniDirection connection between the backend and the frontend
   // res.setHeader("Content-Type", "text/event-stream");
   // res.setHeader("Cache-Control", "no-cache");
@@ -48,6 +49,24 @@ app.get("/", (req: Request) => {
   // setInterval(() => {
   //   res.write(`data: ${JSON.stringify({ name: "Ahmed" })}\n`);
   // }, 1000);
+  
+  // ----------------------- INJECT FRIENDS TO EACH USER -----------------------
+  // const users = await userModel.find({}, { _id: 1 });
+  // for (const user of users) {
+  //   await userModel.updateOne(
+  //     { _id: user._id },
+  //     {
+  //       $addToSet: {
+  //         friends: {
+  //           $each: users.filter((u) => u._id !== user._id),
+  //         },
+  //       },
+  //     },
+  //   );
+  // }
+  // res.status(200).json({
+  //   message: "hello",
+  // });
 });
 
 app.get(

@@ -11,3 +11,5 @@ export type { ILikes } from "./likes.interface.js";
 export type { IComment } from "./comment.interface.js";
 export type { INotification } from "./notifications.interface.js";
 export type { ISocket } from "./socket.interface.js";
+export type { IChat } from "./chat.interface.js";
+export type { IChatMessage } from "./chatMessages.js";

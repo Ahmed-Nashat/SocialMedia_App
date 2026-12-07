@@ -11,7 +11,7 @@ import {
   type FreindsRequestRepo,
   type IFreindsRequest,
 } from "../../common/index.js";
-import type { HUser } from "../../database/index.js";
+import { userModel, type HUser } from "../../database/index.js";
 
 interface IGetFriendsRequestType {
   meta: {
@@ -135,6 +135,11 @@ class UserService {
       filter: {
         _id: userId,
         paranoid: false,
+      },
+      options: {
+        populate: {
+          path: "friends",
+        },
       },
     });
     if (!user) throw new exceptions.NotFoundException("User not found");
@@ -327,7 +332,6 @@ class UserService {
     user: HUser | ICachedUser;
     file: IFile;
   }) {
-    console.log(file);
     const data = await this.s3Service.uploadLargeImage({
       folder: `/users/${user._id}profile/`,
       file: file,

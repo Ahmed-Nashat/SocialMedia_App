@@ -51,6 +51,7 @@ let session = null;
 let socket = null;
 let groups = [];
 let selectedType = "user";
+let friendsStatus = "loading";
 
 async function displayAvatar(element, image, initials, base = session?.base) {
   element.replaceChildren(document.createTextNode(initials || "?"));
@@ -126,6 +127,20 @@ async function getUserData() {
       throw new Error("The server did not return user data.");
     if (session !== currentSession) return;
     currentSession.user = result.data;
+    const userFriends = result.data.friends;
+    if (Array.isArray(userFriends)) {
+      friendsStatus = "loaded";
+      showUserData(userFriends.map(friend => {
+        if (typeof friend === "string") return { id: friend, name: `Friend ? ${friend.slice(-6)}` };
+        if (!friend || typeof friend !== "object") return null;
+        const id = friend.id ?? friend._id;
+        if (!id) return null;
+        return { ...friend, name: friend.name || [friend.firstName, friend.lastName].filter(Boolean).join(" ") || `Friend ? ${String(id).slice(-6)}` };
+      }).filter(Boolean));
+    } else {
+      friendsStatus = "unavailable";
+      renderFriends();
+    }
     const name = [result.data.firstName, result.data.lastName]
       .filter(Boolean)
       .join(" ");
@@ -139,6 +154,8 @@ async function getUserData() {
     );
   } catch (error) {
     if (session !== currentSession) return;
+    friendsStatus = "error";
+    renderFriends();
     profileError.textContent =
       error instanceof TypeError
         ? "Could not reach the backend to load your profile."
@@ -301,7 +318,10 @@ function renderFriends() {
     empty.className = "empty-list";
     empty.textContent = chats.length
       ? "No conversations match your search."
-      : "Your friends list will appear here when a friends endpoint is available.";
+      : friendsStatus === "loading" ? "Loading your friends?"
+      : friendsStatus === "error" ? "Could not load your friends."
+      : friendsStatus === "unavailable" ? "Your account response did not include a friends list."
+      : "No friends yet.";
     list.append(empty);
     return;
   }
@@ -381,6 +401,7 @@ $("#demo-button").addEventListener("click", () => {
   demo = true;
   session = null;
   selectedId = null;
+  friendsStatus = "loaded";
   friends = loadDemo();
   groups = [];
   showApp();
@@ -410,15 +431,16 @@ $("#login-form").addEventListener("submit", async (event) => {
       throw new Error(
         "This account requires two-factor authentication, which is not supported by this screen yet.",
       );
-    if (!result.data?.accessToken)
-      throw new Error("The server did not return an access token.");
-    session = { email, token: result.data.accessToken, base };
+    if (!result.data?.accessToken || !result.data?.refreshToken)
+      throw new Error("The server did not return both access and refresh tokens.");
+    session = { email, token: result.data.accessToken, refreshToken: result.data.refreshToken, base };
     try {
       sessionStorage.setItem(sessionKey, JSON.stringify(session));
     } catch {
       /* Login still works until this tab is refreshed. */
     }
     demo = false;
+    friendsStatus = "loading";
     friends = [];
     groups = [];
     selectedId = null;
@@ -473,23 +495,48 @@ $("#logout").addEventListener("click", () => {
   $("#login-view").classList.remove("hidden");
 });
 
-// Restore the session for this browser tab after a page refresh.
-try {
-  const saved = JSON.parse(sessionStorage.getItem(sessionKey));
-  if (
-    saved &&
-    typeof saved.email === "string" &&
-    typeof saved.token === "string" &&
-    typeof saved.base === "string"
-  ) {
+// Rotate tokens before restoring the profile and socket after a page refresh.
+async function restoreSession() {
+  let saved;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(sessionKey));
+  } catch {
+    return;
+  }
+  if (!saved) return;
+  if (typeof saved.email !== "string" || typeof saved.base !== "string" || typeof saved.refreshToken !== "string") {
+    $("#login-error").textContent = "Please sign in again to enable session refresh.";
+    return;
+  }
+  try {
     const url = new URL(saved.base);
-    if (url.protocol === "http:" || url.protocol === "https:") {
-      session = { email: saved.email, token: saved.token, base: saved.base };
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("Invalid backend URL.");
+    const loginButton = $("#login-form button[type=submit]");
+    const demoButton = $("#demo-button");
+    loginButton.disabled = true;
+    demoButton.disabled = true;
+    try {
+      $("#login-error").textContent = "Restoring your session?";
+      const response = await fetch(`${saved.base}/auth/refreshToken`, {
+        headers: { Authorization: `Bearer ${saved.refreshToken}` },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || result.msg || "Could not refresh your session. Please sign in again.");
+      if (!result.data?.accessToken || !result.data?.refreshToken) throw new Error("The server did not return both refreshed tokens. Please sign in again.");
+      session = { email: saved.email, base: saved.base, token: result.data.accessToken, refreshToken: result.data.refreshToken };
+      try { sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch { /* Session works until this tab refreshes. */ }
+      $("#login-error").textContent = "";
       showApp();
       getUserData();
       connectSocket();
+    } finally {
+      loginButton.disabled = false;
+      demoButton.disabled = false;
     }
+  } catch (error) {
+    $("#login-error").textContent = error instanceof TypeError
+      ? "Could not reach the backend to refresh your session. Reload to retry or sign in."
+      : (error.message || "Could not refresh your session. Please sign in again.");
   }
-} catch {
-  // Invalid or inaccessible storage leaves the login screen available.
 }
+restoreSession();
