@@ -11,6 +11,11 @@ import {
 import type { HUser } from "../../database/index.js";
 import type { HChat } from "../../database/models/chat.model.js";
 import { chatTypeEnum } from "../../common/enum/chat.enum.js";
+import type {
+  getOVOSchemaQueryDTO,
+  newMessageSchemaContentDTO,
+  newMessageSchemaSentToDTO,
+} from "./dto/index.js";
 
 export class ChatService {
   private readonly chatRepo: ChatRepo;
@@ -27,11 +32,7 @@ export class ChatService {
     query: { page, limit, friendId },
   }: {
     user: HUser;
-    query: {
-      page: number;
-      limit: number;
-      friendId: string;
-    };
+    query: getOVOSchemaQueryDTO;
   }) {
     const objectFriendId = Types.ObjectId.createFromHexString(friendId);
     const chat = await this.chatRepo.findOne({
@@ -61,8 +62,8 @@ export class ChatService {
     sendTo,
   }: {
     user: HUser;
-    content: string;
-    sendTo: string;
+    content: newMessageSchemaContentDTO;
+    sendTo: newMessageSchemaSentToDTO;
   }) {
     const friend = await this.userRepo.findOne({
       filter: {

@@ -1,6 +1,6 @@
 import type { Server, Socket } from "socket.io";
 import { socketValidator } from "../../../common/middleware/validator.js";
-import { helloSchema } from "../chat.validation.js";
+import { helloSchema, newMessageSchema } from "../chat.validation.js";
 import { chatService, ChatService } from "../chat.service.js";
 import type { ISocket } from "../../../common/index.js";
 import type { HUser } from "../../../database/index.js";
@@ -36,7 +36,7 @@ export class ChatEvents {
 
   recieveMessage(socket: ISocket, io: Server) {
     socket.on("sendMessage", async (data) => {
-      const { sendTo, content } = data;
+      const { sendTo, content } = socketValidator(newMessageSchema, data);
       try {
         const message = await this.chatService.sendMessage({
           user: socket.user as HUser,
