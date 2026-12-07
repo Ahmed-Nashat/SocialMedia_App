@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 const storageKey = "gather-demo-conversations-v1";
+const sessionKey = "gather-login-session-v1";
 const sampleFriends = [
   {
     id: "maya",
@@ -51,29 +52,121 @@ let socket = null;
 let groups = [];
 let selectedType = "user";
 
+async function displayAvatar(element, image, initials, base = session?.base) {
+  element.replaceChildren(document.createTextNode(initials || "?"));
+  const version = String(Number(element.dataset.avatarVersion || 0) + 1);
+  element.dataset.avatarVersion = version;
+  if (typeof image !== "string" || !image.trim()) return;
+  try {
+    let url;
+    if (/^https?:\/\//i.test(image)) {
+      url = image;
+    } else if (base) {
+      // The uploads route streams the image for the complete S3 key.
+      const key = encodeURIComponent(image);
+      url = `${base}/uploads/${key}`;
+    }
+    if (
+      !url ||
+      !/^https?:\/\//i.test(url) ||
+      element.dataset.avatarVersion !== version
+    )
+      return;
+    const img = document.createElement("img");
+    img.alt = "";
+    img.addEventListener("error", () => {
+      if (element.dataset.avatarVersion === version)
+        element.replaceChildren(document.createTextNode(initials || "?"));
+    });
+    img.src = url;
+    element.replaceChildren(img);
+  } catch {
+    // Keep initials when the image is unavailable.
+  }
+}
+
 // These data shapes are the frontend contract until the backend is implemented.
 function normalizeChat(item, type) {
   const id = String(item.id ?? item._id ?? "");
-  const name = item.name ?? [item.firstName, item.lastName].filter(Boolean).join(" ");
+  const name =
+    item.name ?? [item.firstName, item.lastName].filter(Boolean).join(" ");
   if (!id || !name) return null;
-  return { id, name, type, initials: item.initials ?? name.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase(), color: item.color ?? "#e4edda", messages: Array.isArray(item.messages) ? item.messages : [] };
+  return {
+    id,
+    name,
+    type,
+    initials:
+      item.initials ??
+      name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase(),
+    color: item.color ?? "#e4edda",
+    image: item.image,
+    messages: Array.isArray(item.messages) ? item.messages : [],
+  };
+}
+async function getUserData() {
+  if (!session) return;
+  const currentSession = session;
+  const profileError = $("#profile-error");
+  profileError.textContent = "";
+  try {
+    const response = await fetch(`${currentSession.base}/user/getUser`, {
+      headers: { Authorization: `Bearer ${currentSession.token}` },
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok)
+      throw new Error(
+        result.message || result.msg || "Could not load your profile.",
+      );
+    if (!result.data || typeof result.data !== "object")
+      throw new Error("The server did not return user data.");
+    if (session !== currentSession) return;
+    currentSession.user = result.data;
+    const name = [result.data.firstName, result.data.lastName]
+      .filter(Boolean)
+      .join(" ");
+    $("#profile-name").textContent =
+      name || result.data.userName || currentSession.email;
+    displayAvatar(
+      $(".avatar.me"),
+      result.data.image,
+      (name || currentSession.email).charAt(0).toUpperCase(),
+      currentSession.base,
+    );
+  } catch (error) {
+    if (session !== currentSession) return;
+    profileError.textContent =
+      error instanceof TypeError
+        ? "Could not reach the backend to load your profile."
+        : error.message;
+  }
 }
 function showUserData(users = []) {
-  friends = users.map(user => normalizeChat(user, "user")).filter(Boolean);
+  friends = users.map((user) => normalizeChat(user, "user")).filter(Boolean);
   renderFriends();
 }
 function showGroupData(data = []) {
-  groups = data.map(group => normalizeChat(group, "group")).filter(Boolean);
+  groups = data.map((group) => normalizeChat(group, "group")).filter(Boolean);
   renderFriends();
 }
 function showData({ users = [], groups: groupData = [] } = {}) {
   showUserData(users);
   showGroupData(groupData);
 }
-function displayChatUser(id) { selectFriend(String(id), "user"); }
-function showGroupChat(id) { selectFriend(String(id), "group"); }
+function displayChatUser(id) {
+  selectFriend(String(id), "user");
+}
+function showGroupChat(id) {
+  selectFriend(String(id), "group");
+}
 function activeChat() {
-  return (selectedType === "group" ? groups : friends).find(chat => chat.id === selectedId);
+  return (selectedType === "group" ? groups : friends).find(
+    (chat) => chat.id === selectedId,
+  );
 }
 function connectSocket() {
   if (typeof window.io !== "function") {
@@ -81,20 +174,39 @@ function connectSocket() {
     return;
   }
   socket = window.io(session.base, { auth: { token: session.token } });
-  socket.on("connect", () => { $("#profile-status").textContent = "Connected"; });
-  socket.on("disconnect", () => { $("#profile-status").textContent = "Disconnected"; });
-  socket.on("connect_error", () => { $("#profile-status").textContent = "Connection error"; });
-  socket.on("successmessage", data => receiveMessage(data, true));
-  socket.on("newmessage", data => receiveMessage(data, false));
+  socket.on("connect", () => {
+    $("#profile-status").textContent = "Connected";
+  });
+  socket.on("disconnect", () => {
+    $("#profile-status").textContent = "Disconnected";
+  });
+  socket.on("connect_error", () => {
+    $("#profile-status").textContent = "Connection error";
+  });
+  socket.on("successmessage", (data) => receiveMessage(data, true));
+  socket.on("newmessage", (data) => receiveMessage(data, false));
 }
 function receiveMessage(data, mine) {
   // Expected payload: { chatId, chatType: "user" | "group", text, id?, createdAt? }.
   const type = data?.chatType === "group" ? "group" : "user";
-  const chat = (type === "group" ? groups : friends).find(item => item.id === String(data?.chatId));
+  const chat = (type === "group" ? groups : friends).find(
+    (item) => item.id === String(data?.chatId),
+  );
   if (!chat || typeof data?.text !== "string") return;
-  if (data.id && chat.messages.some(message => message.id === data.id)) return;
+  if (data.id && chat.messages.some((message) => message.id === data.id))
+    return;
   const date = data.createdAt ? new Date(data.createdAt) : new Date();
-  chat.messages.push({ id: data.id, text: data.text, mine, time: Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(date) });
+  chat.messages.push({
+    id: data.id,
+    text: data.text,
+    mine,
+    time: Number.isNaN(date.valueOf())
+      ? ""
+      : new Intl.DateTimeFormat(undefined, {
+          hour: "numeric",
+          minute: "2-digit",
+        }).format(date),
+  });
   renderFriends();
   if (selectedId === chat.id && selectedType === type) renderMessages();
 }
@@ -105,19 +217,46 @@ function sendmessage(event) {
   const chat = activeChat();
   if (!chat || !text) return;
   if (demo) {
-    chat.messages.push({ text, mine: true, time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date()) });
-    try { localStorage.setItem(storageKey, JSON.stringify(friends)); }
-    catch { $("#chat-notice").textContent = "Demo mode ? Browser storage is unavailable; messages will disappear when you leave."; }
-    renderFriends(); renderMessages();
+    chat.messages.push({
+      text,
+      mine: true,
+      time: new Intl.DateTimeFormat(undefined, {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date()),
+    });
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(friends));
+    } catch {
+      $("#chat-notice").textContent =
+        "Demo mode ? Browser storage is unavailable; messages will disappear when you leave.";
+    }
+    renderFriends();
+    renderMessages();
   } else {
-    if (!socket?.connected) { $("#chat-notice").textContent = "Socket disconnected. Message was not sent."; return; }
-    socket.emit("sendmessage", { chatId: chat.id, chatType: selectedType, text });
+    if (!socket?.connected) {
+      $("#chat-notice").textContent =
+        "Socket disconnected. Message was not sent.";
+      return;
+    }
+    socket.emit("sendmessage", {
+      chatId: chat.id,
+      chatType: selectedType,
+      text,
+    });
   }
   input.value = "";
   input.focus();
 }
 // Expose data adapters for integration with future API responses.
-Object.assign(window, { sendmessage, showData, displayChatUser, showGroupData, showGroupChat, showUserData });
+Object.assign(window, {
+  sendmessage,
+  showData,
+  displayChatUser,
+  showGroupData,
+  showGroupChat,
+  showUserData,
+});
 
 function loadDemo() {
   try {
@@ -150,7 +289,10 @@ function renderFriends() {
   const list = $("#friends");
   list.replaceChildren();
   $("#friend-count").textContent = friends.length + groups.length;
-  const chats = [...friends.map(f => ({ ...f, type: "user" })), ...groups.map(g => ({ ...g, type: "group" }))];
+  const chats = [
+    ...friends.map((f) => ({ ...f, type: "user" })),
+    ...groups.map((g) => ({ ...g, type: "group" })),
+  ];
   const filtered = chats.filter((f) =>
     f.name.toLowerCase().includes($("#search").value.trim().toLowerCase()),
   );
@@ -169,7 +311,7 @@ function renderFriends() {
     button.type = "button";
     const avatar = document.createElement("span");
     avatar.className = "avatar";
-    avatar.textContent = friend.initials;
+    displayAvatar(avatar, friend.image, friend.initials);
     avatar.style.background = friend.color;
     const details = document.createElement("span");
     details.className = "friend-text";
@@ -185,7 +327,11 @@ function renderFriends() {
     time.className = "friend-time";
     time.textContent = last?.time || "";
     button.append(avatar, details, time);
-    button.addEventListener("click", () => friend.type === "group" ? showGroupChat(friend.id) : displayChatUser(friend.id));
+    button.addEventListener("click", () =>
+      friend.type === "group"
+        ? showGroupChat(friend.id)
+        : displayChatUser(friend.id),
+    );
     list.append(button);
   });
 }
@@ -199,7 +345,7 @@ function selectFriend(id, type = "user") {
   $("#app-view").classList.add("chat-open");
   $("#chat-title").textContent = friend.name;
   $("#chat-subtitle").textContent = demo ? "Demo conversation" : "Conversation";
-  $("#chat-avatar").textContent = friend.initials;
+  displayAvatar($("#chat-avatar"), friend.image, friend.initials);
   $("#chat-avatar").style.background = friend.color;
   $("#chat-notice").textContent = demo
     ? "Demo mode · Messages stay in this browser and are not sent to anyone."
@@ -267,12 +413,18 @@ $("#login-form").addEventListener("submit", async (event) => {
     if (!result.data?.accessToken)
       throw new Error("The server did not return an access token.");
     session = { email, token: result.data.accessToken, base };
+    try {
+      sessionStorage.setItem(sessionKey, JSON.stringify(session));
+    } catch {
+      /* Login still works until this tab is refreshed. */
+    }
     demo = false;
     friends = [];
     groups = [];
     selectedId = null;
     $("#password").value = "";
     showApp();
+    getUserData();
     connectSocket();
   } catch (err) {
     error.textContent =
@@ -301,8 +453,15 @@ $("#back").addEventListener("click", () =>
 $("#logout").addEventListener("click", () => {
   socket?.disconnect();
   socket = null;
+  try {
+    sessionStorage.removeItem(sessionKey);
+  } catch {
+    /* Storage may be unavailable. */
+  }
   groups = [];
   session = null;
+  $("#profile-error").textContent = "";
+  displayAvatar($(".avatar.me"), null, "Y");
   demo = false;
   friends = [];
   selectedId = null;
@@ -313,3 +472,24 @@ $("#logout").addEventListener("click", () => {
   $("#empty-chat").classList.remove("hidden");
   $("#login-view").classList.remove("hidden");
 });
+
+// Restore the session for this browser tab after a page refresh.
+try {
+  const saved = JSON.parse(sessionStorage.getItem(sessionKey));
+  if (
+    saved &&
+    typeof saved.email === "string" &&
+    typeof saved.token === "string" &&
+    typeof saved.base === "string"
+  ) {
+    const url = new URL(saved.base);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      session = { email: saved.email, token: saved.token, base: saved.base };
+      showApp();
+      getUserData();
+      connectSocket();
+    }
+  }
+} catch {
+  // Invalid or inaccessible storage leaves the login screen available.
+}

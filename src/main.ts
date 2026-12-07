@@ -23,7 +23,7 @@ await dbConnection();
 
 app.use("/upload", express.static(resolve("uploads")));
 app.use("/auth", routers.authRouter);
-app.use("/user", routers.userRoter);
+app.use("/user", routers.userRouter);
 app.use("/post", routers.postRouter);
 app.use("/like", routers.likesRouter);
 app.use("/notifications", routers.notificationRouter);
@@ -40,7 +40,7 @@ app.use(
   }),
 );
 
-app.get("/", (req: Request, res: Response, next: NextFunction) => {
+app.get("/", (req: Request) => {
   // uniDirection connection between the backend and the frontend
   // res.setHeader("Content-Type", "text/event-stream");
   // res.setHeader("Cache-Control", "no-cache");
@@ -53,18 +53,19 @@ app.get("/", (req: Request, res: Response, next: NextFunction) => {
 app.get(
   // accept any number of parameters
   "/uploads/*path",
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request, res: Response) => {
     let { download, filename } = req.query;
     const Key = (req.params.path as string[]).join("/");
 
     // ------------------------------- BOTH DO THE SAME ACTION -------------------------------
-    // if (!filename) filename = (req.params.path as string[]).pop();
-    // const { Body } = await s3Service.getAsset({
-    //   Key,
-    // });
+    if (!filename) filename = (req.params.path as string[]).pop();
+    const { Body } = await s3Service.getAsset({
+      Key,
+    });
 
     // must in deployment
-    // res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    s3Get(Body as ReadableStream, res);
 
     // only use if download
     // if (download == "true")
@@ -73,18 +74,17 @@ app.get(
     //     `attachrnent; filename="${filename}"`,
     //   );
     // connect the readableStream of the body to the writableStream of the response
-    // s3Get(Body as ReadableStream, res);
     // ---------------------------------------------------------------------------------------
 
-    const url = await s3Service.createGetPresignedUrl({
-      Key,
-      download: download == "true",
-      filename: filename as string,
-    });
+    // const url = await s3Service.createGetPresignedUrl({
+    //   Key,
+    //   download: download == "true",
+    //   filename: filename as string,
+    // });
 
-    res.status(200).json({
-      url,
-    });
+    // res.status(200).json({
+    //   url,
+    // });
   },
 );
 

@@ -9,4 +9,4 @@ export {
   getSendFriendRequestSchema,
 } from "./user.vallidation.js";
 export { userService } from "./user.service.js";
-export { userRoter } from "./user.controller.js";
+export { userRouter } from "./user.controller.js";

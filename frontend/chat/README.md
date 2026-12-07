@@ -8,9 +8,11 @@ From the project root, serve the frontend with:
 npx http-server frontend/chat -p 5501
 ```
 
-Alternatively, use `python -m http.server 5501 --directory frontend/chat`. Open http://localhost:5501. Sign in using the existing backend's `POST /auth/login` (the default URL is `http://localhost:3000`), or choose **Explore the demo** to try the interface without a backend. Demo messages are saved in the current browser only. Sign out clears the in-memory login session. Two-factor login is not implemented in this frontend.
+Alternatively, use `python -m http.server 5501 --directory frontend/chat`. Open http://localhost:5501. Sign in using the existing backend's `POST /auth/login` (the default URL is `http://localhost:3000`), or choose **Explore the demo** to try the interface without a backend. Demo messages are saved in the current browser only. The access token is stored in sessionStorage so refreshing the same tab restores the login. Sign out clears the saved session; closing the tab normally ends it. Expired tokens require signing in again. Two-factor login is not implemented in this frontend.
 
 The current backend has no friends-list endpoint, chat history endpoint, or private messaging events. A real login therefore shows an empty friends list until those features are implemented. No sample friends are presented as real account data. The Socket.IO browser client loads from the Socket.IO CDN, so an internet connection is required.
+
+After a real login, `getUserData()` calls `GET /user/getUser` with the access token and displays the signed-in user's name. This endpoint returns the current user, not a friends list.
 
 ## Frontend functions
 

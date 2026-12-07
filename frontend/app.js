@@ -39,8 +39,7 @@ enable.addEventListener("click", async () => {
       throw new Error("Firebase did not return a token. Please try again.");
     tokenBox.value = token;
     copy.disabled = false;
-    status.textContent =
-      "Token generated. You can now send it to the backend.";
+    status.textContent = "Token generated. You can now send it to the backend.";
     if (!listening) {
       onMessage(messaging, (payload) => {
         messages.querySelector(".empty")?.remove();
@@ -59,11 +58,13 @@ enable.addEventListener("click", async () => {
         item.append(title, body);
         messages.prepend(item);
         if (Notification.permission === "granted") {
-          registration.showNotification(title.textContent, {
-            body: body.textContent,
-          }).catch((error) => {
-            console.error("Unable to display notification:", error);
-          });
+          registration
+            .showNotification(title.textContent, {
+              body: body.textContent,
+            })
+            .catch((error) => {
+              console.error("Unable to display notification:", error);
+            });
         }
       });
       listening = true;
@@ -112,13 +113,10 @@ document
         throw new Error(
           result.msg || "The backend could not receive the token.",
         );
-      sendStatus.textContent =
-        "Token sent. Check the backend terminal.";
+      sendStatus.textContent = "Token sent. Check the backend terminal.";
     } catch (error) {
       sendStatus.textContent =
-        error instanceof Error
-          ? error.message
-          : "Unable to send the token.";
+        error instanceof Error ? error.message : "Unable to send the token.";
     } finally {
       send.disabled = false;
     }

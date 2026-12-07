@@ -29,12 +29,28 @@ import {
 import { Types } from "mongoose";
 import type { HUser } from "../../database/index.js";
 
-export const userRoter = Router({
+export const userRouter = Router({
   strict: true,
   caseSensitive: true,
 });
 
-userRoter.get(
+userRouter.get(
+  "/getUser",
+  authMiddleware,
+  respopnseFormatter(async (req: Request) => {
+    const userId = req.user!._id as Types.ObjectId;
+    const userData = await userService.getUser({
+      userId,
+    });
+    return {
+      status: 200,
+      data: userData,
+      msg: "User fetched",
+    };
+  }),
+);
+
+userRouter.get(
   "/search",
   authMiddleware,
   validator(searchUsersSchema),
@@ -50,7 +66,7 @@ userRoter.get(
   }),
 );
 
-userRoter.get(
+userRouter.get(
   "/suggestions",
   authMiddleware,
   validator(suggestUsersSchema),
@@ -65,7 +81,7 @@ userRoter.get(
   }),
 );
 
-userRoter.delete(
+userRouter.delete(
   "/softDelete",
   validator(softDeleteSchema),
   authMiddleware,
@@ -83,7 +99,7 @@ userRoter.delete(
   ),
 );
 
-userRoter.delete(
+userRouter.delete(
   "/hardDelete",
   validator(softDeleteSchema),
   authMiddleware,
@@ -101,7 +117,7 @@ userRoter.delete(
   ),
 );
 
-userRoter.get(
+userRouter.get(
   "/getUser/:userId",
   roleBasedAccessMiddleware([enums.roleEnum.admin]),
   validator(getUserSchema),
@@ -119,7 +135,7 @@ userRoter.get(
   ),
 );
 
-userRoter.patch(
+userRouter.patch(
   "/restore/:userId",
   roleBasedAccessMiddleware([enums.roleEnum.admin]),
   validator(getUserSchema),
@@ -137,7 +153,7 @@ userRoter.patch(
   ),
 );
 
-userRoter.put(
+userRouter.put(
   "/update",
   validator(userUpdateSchema),
   authMiddleware,
@@ -159,7 +175,7 @@ userRoter.put(
   ),
 );
 
-userRoter.put(
+userRouter.put(
   "/adminUpdate/:userId",
   roleBasedAccessMiddleware([enums.roleEnum.admin]),
   validator(userUpdateSchema),
@@ -181,7 +197,7 @@ userRoter.put(
   ),
 );
 
-userRoter.patch(
+userRouter.patch(
   "/image",
   authMiddleware,
   multerLocal({
@@ -205,7 +221,7 @@ userRoter.patch(
   ),
 );
 
-userRoter.patch(
+userRouter.patch(
   "/preSignedImage",
   authMiddleware,
   respopnseFormatter(
@@ -222,7 +238,7 @@ userRoter.patch(
   ),
 );
 
-userRoter.patch(
+userRouter.patch(
   "/coverImages",
   authMiddleware,
   multerLocal({
@@ -246,7 +262,7 @@ userRoter.patch(
   ),
 );
 
-userRoter.post(
+userRouter.post(
   "/largImage",
   authMiddleware,
   multerLocal({
@@ -270,7 +286,7 @@ userRoter.post(
   ),
 );
 
-userRoter.post(
+userRouter.post(
   "/follow/:userId",
   authMiddleware,
   validator(getUserSchema),
@@ -289,7 +305,7 @@ userRoter.post(
   ),
 );
 
-userRoter.post(
+userRouter.post(
   "/unfollow/:userId",
   authMiddleware,
   validator(getUserSchema),
@@ -308,7 +324,7 @@ userRoter.post(
   ),
 );
 
-userRoter.get(
+userRouter.get(
   "/pendingRequest",
   authMiddleware,
   respopnseFormatter(async (req: Request) => {
@@ -322,7 +338,7 @@ userRoter.get(
 );
 
 // ----------------------------------------------------------
-userRoter.get(
+userRouter.get(
   "/getFriendRequest",
   authMiddleware,
   validator(getSendFriendRequestSchema),
@@ -341,7 +357,7 @@ userRoter.get(
 );
 // ----------------------------------------------------------
 
-userRoter.post(
+userRouter.post(
   "/pendingRequest/:userId",
   authMiddleware,
   validator(handlePendingRequestSchema),
@@ -360,7 +376,7 @@ userRoter.post(
   }),
 );
 
-userRoter.post(
+userRouter.post(
   "/block/:userId",
   authMiddleware,
   validator(getUserSchema),
@@ -373,7 +389,7 @@ userRoter.post(
   }),
 );
 
-userRoter.post(
+userRouter.post(
   "/unblock/:userId",
   authMiddleware,
   validator(getUserSchema),
@@ -386,7 +402,7 @@ userRoter.post(
   }),
 );
 
-userRoter.post(
+userRouter.post(
   "friendRequest/:receiverId",
   authMiddleware,
   validator(sendFriendRequestSchema),

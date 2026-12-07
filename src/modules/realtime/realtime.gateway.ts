@@ -44,7 +44,12 @@ export class RealTimeGateWay {
   }
 
   initIO(server: ServerHttp) {
-    const io = new Server(server);
+    const io = new Server(server, {
+      cors: {
+        origin: "http://localhost:5501",
+        methods: ["GET", "POST"],
+      },
+    });
     io.on("connection", async (socket: ISocket) => {
       io.use(this.auth);
       this.chatGateway.registerEvent(socket, io);
