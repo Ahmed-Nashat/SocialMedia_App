@@ -13,7 +13,7 @@ import { s3Service } from "./common/services/s3.service.js";
 import { pipeline } from "stream";
 import { promisify } from "util";
 import { schema } from "./gql/schema.gql.js";
-import { realTimeGateWay } from "./modules/realtime/realtime.getway.js";
+import { realTimeGateWay } from "./modules/realtime/realtime.gateway.js";
 
 // convert any function into async function
 const s3Get = promisify(pipeline);

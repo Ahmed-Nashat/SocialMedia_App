@@ -1,1 +1,1 @@
-export { type RealTimeGateWay, realTimeGateWay } from "./realtime.getway.js";
+export { type RealTimeGateWay, realTimeGateWay } from "./realtime.gateway.js";

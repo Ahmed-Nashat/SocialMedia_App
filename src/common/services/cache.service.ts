@@ -1,20 +1,14 @@
 import { createClient, type RedisClientType } from "redis";
 import { redis_uri } from "../../config/config.service.js";
-import {
-  authHelpers,
-  type AuthHelpers,
-} from "../../modules/auth/auth.helper.js";
 
 export class CacheService {
   private readonly client: RedisClientType;
-  private readonly authHelpers: AuthHelpers;
 
   constructor() {
     this.client = createClient({
       url: redis_uri,
     });
     this.connect();
-    this.authHelpers = authHelpers;
   }
 
   async connect() {
@@ -87,7 +81,7 @@ export class CacheService {
   }
 
   getUserSocketToken = (userId: string): string =>
-    `socket::token::${this.authHelpers.getUserKey(userId)}`;
+    `socket::token::user::${userId?.toString()}`;
 
   async addSocketId({
     userId,

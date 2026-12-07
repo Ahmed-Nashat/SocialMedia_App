@@ -11,7 +11,7 @@ export class ChatEvents {
         socketValidator(helloSchema, data);
         this.helloBE(io, data);
       } catch (e) {
-        socket.emit("connect_error", e);
+        socket.emit("custom_error", e);
       }
     });
   }
