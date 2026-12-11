@@ -58,7 +58,14 @@ export default class BaseRepo<TRawDocType> {
   }): Promise<HydratedDocument<TRawDocType> | HydratedDocument<TRawDocType>[]> {
     try {
       return await this.model.create(data as any, options);
-    } catch (e: any) {
+    } catch (error) {
+      if (process.env.NODE_ENV === "development" && error instanceof Error) {
+        console.error("Create failed", {
+          model: this.model.modelName,
+          error: error.name,
+          code: "code" in error ? error.code : undefined,
+        });
+      }
       throw new exceptions.BadRequestException("Something went wrong");
     }
   }
@@ -127,7 +134,7 @@ export default class BaseRepo<TRawDocType> {
     projection?: ProjectionType<TRawDocType>;
     options?: QueryOptions<TRawDocType>;
     // FlattenMaps works as lean
-  }): Promise<HydratedDocument<TRawDocType> | FlattenMaps<TRawDocType> | null> {
+  }): Promise<HydratedDocument<TRawDocType> | null> {
     const query = this.model.findOne(filter, projection, options);
     if (options?.populate) {
       query?.populate(options.populate as PopulateOptions[]);

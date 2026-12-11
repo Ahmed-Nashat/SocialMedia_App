@@ -24,6 +24,7 @@ export const postRouter = Router({
   caseSensitive: true,
   mergeParams: true,
 });
+
 postRouter.use("/:postId/comment", commentRouter);
 
 postRouter.delete(
@@ -58,26 +59,6 @@ postRouter.post(
   ),
 );
 
-postRouter.post(
-  "/",
-  authMiddleware,
-  multerMemory({ fileType: fileTypes.images! }).array("attachments"),
-  processFiles({ fileType: fileTypes.images! }),
-  validator(createPopstSchema),
-  respopnseFormatter(async (req: Request): Promise<IResponse<IPost>> => {
-    const post = await postService.createPost({
-      user: req.user as HUser,
-      data: req.validate.body,
-      files: req.validate.files,
-    });
-    return {
-      data: post!,
-      status: 201,
-      msg: "Post Created",
-    };
-  }),
-);
-
 postRouter.put(
   "/update/:postId",
   authMiddleware,
@@ -95,6 +76,27 @@ postRouter.put(
       data: post!,
       status: 200,
       msg: "Post Updated",
+    };
+  }),
+);
+
+
+postRouter.post(
+  "/",
+  authMiddleware,
+  multerMemory({ fileType: fileTypes.images! }).array("attachments"),
+  processFiles({ fileType: fileTypes.images! }),
+  validator(createPopstSchema),
+  respopnseFormatter(async (req: Request): Promise<IResponse<IPost>> => {
+    const post = await postService.createPost({
+      user: req.user as HUser,
+      data: req.validate.body,
+      files: req.validate.files,
+    });
+    return {
+      data: post!,
+      status: 201,
+      msg: "Post Created",
     };
   }),
 );

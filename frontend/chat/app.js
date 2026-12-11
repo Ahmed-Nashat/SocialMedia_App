@@ -50,6 +50,7 @@ let demo = false;
 let session = null;
 let socket = null;
 let groups = [];
+let groupsStatus = "loaded";
 let selectedType = "user";
 let friendsStatus = "loading";
 let chatRequest = 0;
@@ -87,11 +88,12 @@ async function displayAvatar(element, image, initials, base = session?.base) {
   }
 }
 
-// These data shapes are the frontend contract until the backend is implemented.
 function normalizeChat(item, type) {
   const id = String(item.id ?? item._id ?? "");
   const name =
-    item.name ?? [item.firstName, item.lastName].filter(Boolean).join(" ");
+    item.name ??
+    item.groupName ??
+    [item.firstName, item.lastName].filter(Boolean).join(" ");
   if (!id || !name) return null;
   return {
     id,
@@ -106,7 +108,7 @@ function normalizeChat(item, type) {
         .join("")
         .toUpperCase(),
     color: item.color ?? "#e4edda",
-    image: item.image,
+    image: item.image ?? item.groupCover,
     messages: Array.isArray(item.messages) ? item.messages : [],
   };
 }
@@ -174,12 +176,34 @@ async function getUserData() {
         : error.message;
   }
 }
+async function loadGroups(currentSession) {
+  groupsStatus = "loading";
+  try {
+    const response = await fetch(`${currentSession.base}/chat/group`, {
+      headers: { Authorization: `Bearer ${currentSession.token}` },
+    });
+    if (!response.ok) throw new Error("Could not load your groups.");
+    const { data } = await response.json();
+    if (!Array.isArray(data)) throw new Error("Invalid group list.");
+    if (session === currentSession) showGroupData(data);
+  } catch {
+    if (session !== currentSession) return;
+    groupsStatus = "error";
+    renderFriends();
+  }
+}
 function showUserData(users = []) {
   friends = users.map((user) => normalizeChat(user, "user")).filter(Boolean);
   renderFriends();
 }
 function showGroupData(data = []) {
   groups = data.map((group) => normalizeChat(group, "group")).filter(Boolean);
+  groupsStatus = "loaded";
+  if (socket?.connected) {
+    for (const group of groups) {
+      socket.emit("join_room", { roomId: group.id });
+    }
+  }
   renderFriends();
 }
 function showData({ users = [], groups: groupData = [] } = {}) {
@@ -214,10 +238,18 @@ function connectSocket() {
   });
   socket.on("successmessage", (data) => receiveMessage(data, true));
   socket.on("newmessage", (data) => receiveMessage(data, false));
+  socket.on("custom-error", (error) => {
+    $("#chat-notice").textContent =
+      error?.message || "Could not send the message.";
+  });
 }
 function receiveMessage(data, mine) {
-  const friendId = mine ? data.receiverId : data.senderId;
-  const friend = friends.find((item) => item.id === String(friendId));
+  const isGroup = data.chatType === 1; // chatTypeEnum.group
+  const chatId = isGroup ? data.chatId : mine ? data.receiverId : data.senderId;
+
+  const friend = (isGroup ? groups : friends).find(
+    (item) => item.id === String(chatId),
+  );
 
   if (!friend || typeof data.text !== "string") return;
   if (data.id && friend.messages.some((message) => message.id === data.id)) {
@@ -231,6 +263,7 @@ function receiveMessage(data, mine) {
     id: data.id,
     text: data.text,
     mine,
+    timestamp: date.valueOf() || 0,
     time: Number.isNaN(date.valueOf())
       ? ""
       : new Intl.DateTimeFormat(undefined, {
@@ -241,7 +274,7 @@ function receiveMessage(data, mine) {
 
   renderFriends();
 
-  if (selectedType === "user" && selectedId === friend.id) {
+  if (selectedId === friend.id && selectedType === friend.type) {
     renderMessages();
   }
 }
@@ -280,6 +313,12 @@ function sendMessage(sendTo, type) {
       };
       socket.emit("sendMessage", data);
     } else if (type === "group") {
+      if (content.length < 5 || content.length > 5000) {
+        $("#chat-notice").textContent =
+          "Enter a message between 5 and 5,000 characters.";
+        return;
+      }
+      $("#chat-notice").textContent = "";
       const data = {
         content,
         groupId: sendTo,
@@ -331,63 +370,91 @@ function showApp() {
   $("#profile-status").textContent = demo
     ? "Sample conversations"
     : "Signed in";
+  if (session && !demo) {
+    session.profileRequest = getUserData();
+    loadGroups(session);
+  }
   renderFriends();
 }
 function renderFriends() {
   const list = $("#friends");
   list.replaceChildren();
   $("#friend-count").textContent = friends.length + groups.length;
-  const chats = [
-    ...friends.map((f) => ({ ...f, type: "user" })),
-    ...groups.map((g) => ({ ...g, type: "group" })),
-  ];
-  const filtered = chats.filter((f) =>
-    f.name.toLowerCase().includes($("#search").value.trim().toLowerCase()),
-  );
-  if (!filtered.length) {
-    const empty = document.createElement("p");
-    empty.className = "empty-list";
-    empty.textContent = chats.length
-      ? "No conversations match your search."
+  const search = $("#search").value.trim().toLowerCase();
+  const matchesSearch = (chat) => chat.name.toLowerCase().includes(search);
+  const visibleFriends = friends.filter(matchesSearch);
+  const visibleGroups = groups.filter(matchesSearch);
+  if (visibleFriends.length) {
+    visibleFriends.forEach((friend) => list.append(renderChatRow(friend)));
+  } else {
+    const message = friends.length
+      ? "No direct chats match your search."
       : friendsStatus === "loading"
-        ? "Loading your friends?"
+        ? "Loading your friends…"
         : friendsStatus === "error"
           ? "Could not load your friends."
           : friendsStatus === "unavailable"
             ? "Your account response did not include a friends list."
-            : "No friends yet.";
-    list.append(empty);
-    return;
+            : "No direct chats yet.";
+    appendListStatus(list, message);
   }
-  filtered.forEach((friend) => {
-    const button = document.createElement("button");
-    button.className = `friend${friend.id === selectedId && friend.type === selectedType ? " active" : ""}`;
-    button.type = "button";
-    const avatar = document.createElement("span");
-    avatar.className = "avatar";
-    displayAvatar(avatar, friend.image, friend.initials);
-    avatar.style.background = friend.color;
-    const details = document.createElement("span");
-    details.className = "friend-text";
-    const name = document.createElement("strong");
-    name.textContent = friend.name;
-    const preview = document.createElement("small");
-    const last = friend.messages.at(-1);
-    preview.textContent = last
-      ? `${last.mine ? "You: " : ""}${last.text}`
+  if (demo && !groups.length) return;
+
+  const heading = document.createElement("h3");
+  heading.className = "list-label";
+  heading.textContent = "GROUPS";
+  list.append(heading);
+  if (visibleGroups.length) {
+    visibleGroups.forEach((group) => list.append(renderChatRow(group)));
+  } else {
+    const message =
+      groupsStatus === "loading"
+        ? "Loading your groups…"
+        : groupsStatus === "error"
+          ? "Could not load your groups."
+          : groups.length
+            ? "No groups match your search."
+            : "You don’t belong to any groups yet.";
+    appendListStatus(list, message);
+  }
+}
+function appendListStatus(list, message) {
+  const status = document.createElement("p");
+  status.className = "empty-list";
+  status.setAttribute("role", "status");
+  status.textContent = message;
+  list.append(status);
+}
+function renderChatRow(friend) {
+  const button = document.createElement("button");
+  button.className = `friend${friend.id === selectedId && friend.type === selectedType ? " active" : ""}`;
+  button.type = "button";
+  const avatar = document.createElement("span");
+  avatar.className = "avatar";
+  displayAvatar(avatar, friend.image, friend.initials);
+  avatar.style.background = friend.color;
+  const details = document.createElement("span");
+  details.className = "friend-text";
+  const name = document.createElement("strong");
+  name.textContent = friend.name;
+  const preview = document.createElement("small");
+  const last = friend.messages.at(-1);
+  preview.textContent = last
+    ? `${last.mine ? "You: " : ""}${last.text}`
+    : friend.type === "group"
+      ? "Group chat"
       : "Start a conversation";
-    details.append(name, preview);
-    const time = document.createElement("span");
-    time.className = "friend-time";
-    time.textContent = last?.time || "";
-    button.append(avatar, details, time);
-    button.addEventListener("click", () =>
-      friend.type === "group"
-        ? showGroupChat(friend.id)
-        : displayChatUser(friend.id),
-    );
-    list.append(button);
-  });
+  details.append(name, preview);
+  const time = document.createElement("span");
+  time.className = "friend-time";
+  time.textContent = last?.time || "";
+  button.append(avatar, details, time);
+  button.addEventListener("click", () =>
+    friend.type === "group"
+      ? showGroupChat(friend.id)
+      : displayChatUser(friend.id),
+  );
+  return button;
 }
 function selectFriend(id, type = "user") {
   const friend = (type === "group" ? groups : friends).find((f) => f.id === id);
@@ -398,34 +465,44 @@ function selectFriend(id, type = "user") {
   $("#conversation").classList.remove("hidden");
   $("#app-view").classList.add("chat-open");
   $("#chat-title").textContent = friend.name;
-  $("#chat-subtitle").textContent = demo ? "Demo conversation" : "Conversation";
+  $("#chat-subtitle").textContent = demo
+    ? "Demo conversation"
+    : type === "group"
+      ? "Group chat"
+      : "Conversation";
   displayAvatar($("#chat-avatar"), friend.image, friend.initials);
   $("#chat-avatar").style.background = friend.color;
   $("#chat-notice").textContent = demo
     ? "Demo mode · Messages stay in this browser and are not sent to anyone."
-    : "Messages require compatible socket events on the backend.";
+    : "";
   $("#message-input").disabled = false;
   $("#message-form button").disabled = false;
   renderFriends();
   renderMessages();
-  if (!demo && type === "user") loadChat(friend, 1);
+  if (!demo) loadChat(friend, 1);
 }
 async function loadChat(friend, page) {
   if (!session) return;
   const currentSession = session;
   const requestId = ++chatRequest;
+  const isGroup = friend.type === "group";
   const notice = $("#chat-notice");
   notice.textContent = "Loading conversation?";
   try {
     const params = new URLSearchParams({
-      friendId: friend.id,
       page: String(page),
       limit: "20",
     });
-    const response = await fetch(`${currentSession.base}/chat/?${params}`, {
+    if (!isGroup) params.set("friendId", friend.id);
+    const path = isGroup
+      ? `/chat/group/${encodeURIComponent(friend.id)}`
+      : "/chat/";
+    const response = await fetch(`${currentSession.base}${path}?${params}`, {
+      method: isGroup ? "POST" : "GET",
       headers: { Authorization: `Bearer ${currentSession.token}` },
     });
     const result = await response.json().catch(() => ({}));
+    await currentSession.profileRequest;
     if (
       session !== currentSession ||
       requestId !== chatRequest ||
@@ -433,6 +510,7 @@ async function loadChat(friend, page) {
     )
       return;
     if (
+      !isGroup &&
       response.status === 404 &&
       (result.msg || result.message) === "Chat not found"
     ) {
@@ -449,12 +527,13 @@ async function loadChat(friend, page) {
         result.message || result.msg || "Could not load the conversation.",
       );
     const payload = result.data;
-    if (!Array.isArray(payload?.messages?.data))
+    const history = isGroup ? payload : payload?.messages;
+    if (!Array.isArray(history?.data))
       throw new Error("The server returned an unexpected chat response.");
     const currentUserId = String(
       currentSession.user?._id ?? currentSession.user?.id ?? "",
     );
-    const loaded = payload.messages.data.map((message) => {
+    const loaded = history.data.map((message) => {
       const sender = message.createdBy;
       const senderId = String(
         sender && typeof sender === "object"
@@ -467,6 +546,7 @@ async function loadChat(friend, page) {
         text:
           message.content || (message.attachments?.length ? "Attachment" : ""),
         mine: Boolean(currentUserId && senderId === currentUserId),
+        timestamp: date.valueOf() || 0,
         time: Number.isNaN(date.valueOf())
           ? ""
           : new Intl.DateTimeFormat(undefined, {
@@ -481,9 +561,20 @@ async function loadChat(friend, page) {
     friend.messages = combined.filter(
       (message) => !message.id || (!ids.has(message.id) && ids.add(message.id)),
     );
-    friend.chatId = payload.chat?._id ?? payload.chat?.id ?? null;
+    if (isGroup) {
+      friend.messages.sort(
+        (a, b) =>
+          (a.timestamp ?? 0) - (b.timestamp ?? 0) ||
+          String(a.id ?? "").localeCompare(String(b.id ?? "")),
+      );
+    }
+    friend.chatId = isGroup
+      ? friend.id
+      : (payload.chat?._id ?? payload.chat?.id ?? null);
     friend.page = page;
-    friend.hasNextPage = Boolean(payload.meta?.hasNextPage);
+    friend.hasNextPage = Boolean(
+      history.meta?.hasNextPage ?? payload.meta?.hasNextPage,
+    );
     notice.textContent = "";
     renderMessages();
     renderFriends();
@@ -591,7 +682,6 @@ $("#login-form").addEventListener("submit", async (event) => {
     selectedId = null;
     $("#password").value = "";
     showApp();
-    getUserData();
     connectSocket();
   } catch (err) {
     error.textContent =
@@ -696,7 +786,6 @@ async function restoreSession() {
       }
       $("#login-error").textContent = "";
       showApp();
-      getUserData();
       connectSocket();
     } finally {
       loginButton.disabled = false;

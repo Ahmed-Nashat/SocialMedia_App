@@ -28,6 +28,7 @@ export {
   multerMemory,
   processFiles,
   GQLValidator,
+  socketValidator,
 } from "./middleware/index.js";
 export { generalFeilds, tokenService, getPostFilter } from "./utils/index.js";
 export {
@@ -49,7 +50,7 @@ export {
   type NotificationRepo,
   type ChatMessageRepo,
 } from "./repo/index.js";
+export { eventEmitter } from "./events/email.events.js";
 export * as enums from "../common/enum/index.js";
 export * as services from "./services/index.js";
 export * as security from "./security/index.js";
-export { eventEmitter } from "./events/email.events.js";

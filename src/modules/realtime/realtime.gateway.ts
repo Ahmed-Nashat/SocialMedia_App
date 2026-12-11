@@ -13,6 +13,7 @@ import {
 import { NotFoundException } from "../../common/exceptions/application.exception.js";
 
 export class RealTimeGateWay {
+  private io: Server | null;
   private readonly tokenService: TokenService;
   private readonly cacheService: services.CacheService;
   private readonly chatGateway: ChatGateway;
@@ -20,6 +21,11 @@ export class RealTimeGateWay {
     this.tokenService = tokenService;
     this.cacheService = services.cacheService;
     this.chatGateway = chatGateway;
+    this.io = null;
+  }
+
+  getIo() {
+    return this.io;
   }
 
   private auth = async (socket: ISocket, next: (error?: Error) => void) => {
@@ -35,6 +41,9 @@ export class RealTimeGateWay {
         userId: user._id.toString(),
         socketId: socket.id,
       });
+
+      // instead of saving the user sockets in the redis
+      socket.join(socket.user!._id.toString());
       socket.user = user as HUser;
       next();
     } catch (error) {
@@ -49,10 +58,12 @@ export class RealTimeGateWay {
         methods: ["GET", "POST"],
       },
     });
+    this.io = io;
     io.use(this.auth);
     io.on("connection", async (socket: ISocket) => {
       this.chatGateway.registerEvent(socket, io);
     });
+    return io;
   }
 }
 

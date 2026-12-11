@@ -1,16 +1,15 @@
 import type { NextFunction, Request, Response } from "express";
-import { enums } from "../index.js";
 import { z } from "zod";
 import { exceptions } from "../index.js";
-import { GraphQLSchema } from "graphql";
 import { mapGraphQlError } from "../exceptions/application.exception.js";
+import { languageEnum } from "../enum/language.enum.js";
 
-type validationSChema = (lang: enums.languageEnum) => z.ZodType;
+type validationSChema = (lang: languageEnum) => z.ZodType;
 
 export const validator = (schema: validationSChema) => {
   // schema returns as a function
   return (req: Request, res: Response, next: NextFunction): any => {
-    const lang = Number(req.headers["lang"]) || enums.languageEnum.en;
+    const lang = Number(req.headers["lang"]) || languageEnum.en;
     const { success, error, data } = schema(lang).safeParse({
       body: req.body,
       params: req.params,
@@ -32,7 +31,7 @@ export const validator = (schema: validationSChema) => {
 };
 
 export const GQLValidator = <T>(
-  schema: (lang: enums.languageEnum) => z.ZodType<T>,
+  schema: (lang: languageEnum) => z.ZodType<T>,
   args: unknown,
 ): T => {
   // schema returns as a function
@@ -48,7 +47,7 @@ export const GQLValidator = <T>(
 };
 
 export const socketValidator = <T>(
-  schema: (lang: enums.languageEnum) => z.ZodType<T>,
+  schema: (lang: languageEnum) => z.ZodType<T>,
   args: unknown,
 ): T => {
   // schema returns as a function

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import crypto from "crypto";
 import {
   type IFile,
   type IPost,
@@ -18,20 +19,19 @@ import type {
   updatePostDTOBody,
   updatePostDTOParams,
 } from "./index.js";
-import crypto from "crypto";
 
 export class PostService {
   private readonly postRepo: PostRepo;
   private readonly userRepo: UserRepo;
   private readonly s3Service: services.S3Service;
   private readonly notificationService: services.NotificationService;
-  private exceptions = exceptions;
-  private userSelect = {
+  private readonly userSelect = {
     firstName: 1,
     lastName: 1,
     email: 1,
     image: 1,
   };
+  private exceptions = exceptions;
   constructor() {
     this.postRepo = postRepo;
     this.userRepo = userRepo;

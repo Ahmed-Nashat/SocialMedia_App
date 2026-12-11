@@ -17,6 +17,7 @@ const chatMessageSchema = new mongoose.Schema<IChatMessage>(
     chatId: {
       type: Types.ObjectId,
       ref: chatModel.collection.name,
+      index: true,
       required: true,
     },
     messageId: {
@@ -60,7 +61,7 @@ const chatMessageSchema = new mongoose.Schema<IChatMessage>(
   },
 );
 
-export type HIChatMessage = HydratedDocument<IChatMessage>;
+export type HChatMessage = HydratedDocument<IChatMessage>;
 export const chatMessageModel = mongoose.model<IChatMessage>(
   "chatMessage",
   chatMessageSchema,

@@ -112,7 +112,8 @@ const server = app.listen(3000, () => {
   console.log(`Server running on port 3000`);
 });
 
-realTimeGateWay.initIO(server);
+const io = realTimeGateWay.initIO(server);
+app.set("io", io);
 
 // io.emit => send to all active users (all connected user on the same server)
 // socket.emit => send to targeted user (conatins the connection id)

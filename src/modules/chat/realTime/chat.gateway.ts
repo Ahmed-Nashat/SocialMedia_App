@@ -16,6 +16,9 @@ export class ChatGateway {
   registerEvent(socket: Socket, io: Server) {
     this.chatEvents.hello(socket, io);
     this.chatEvents.recieveMessage(socket, io);
+    this.chatEvents.sendGroupMessage(socket, io);
+    this.chatEvents.joinRoom(socket, io);
+    
   }
 
   disconnectEvent(socket: Socket, io: Server) {
